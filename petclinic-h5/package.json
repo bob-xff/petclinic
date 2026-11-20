@@ -1,0 +1,26 @@
+{
+  "name": "petclinic-h5",
+  "version": "1.0.0",
+  "description": "宠物门诊全流程平台 - 宠物主移动端H5",
+  "type": "module",
+  "scripts": {
+    "dev:h5": "uni",
+    "build:h5": "uni build",
+    "dev:mp-weixin": "uni -p mp-weixin",
+    "build:mp-weixin": "uni build -p mp-weixin"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-4020920240930001",
+    "@dcloudio/uni-components": "3.0.0-4020920240930001",
+    "@dcloudio/uni-h5": "3.0.0-4020920240930001",
+    "@dcloudio/uni-mp-weixin": "3.0.0-4020920240930001",
+    "pinia": "^2.1.7",
+    "vue": "^3.4.21"
+  },
+  "devDependencies": {
+    "@dcloudio/vite-plugin-uni": "3.0.0-4020920240930001",
+    "sass": "^1.72.0",
+    "sass-embedded": "^1.108.2",
+    "vite": "^5.2.8"
+  }
+}

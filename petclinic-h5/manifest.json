@@ -1,0 +1,27 @@
+{
+  "name": "petclinic-h5",
+  "appid": "",
+  "description": "宠物门诊全流程平台 - 宠物主移动端H5",
+  "versionName": "1.0.0",
+  "versionCode": "100",
+  "transformPx": false,
+  "vueVersion": "3",
+  "h5": {
+    "title": "小萌兽宠物医院",
+    "router": {
+      "mode": "hash",
+      "base": "./"
+    },
+    "publicPath": "./",
+    "devServer": {
+      "port": 5173,
+      "disableHostCheck": true,
+      "proxy": {
+        "/api/v1": {
+          "target": "http://localhost:8080",
+          "changeOrigin": true
+        }
+      }
+    }
+  }
+}

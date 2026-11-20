@@ -1,0 +1,55 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: petclinic-server
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
+# MyBatis-Plus 配置
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.petclinic.entity
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: false
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+# JWT 鉴权配置
+jwt:
+  # Base64 编码的 256 位安全密钥 (HMAC-SHA256)
+  secret: cGV0Y2xpbmljLXNlY3JldC1rZXktZm9yLWp3dC10b2tlbi1hdXRoZW50aWNhdGlvbi0yMDI2
+  expiration: 86400000 # 24 小时 (毫秒)
+  header: Authorization
+  prefix: "Bearer "
+
+# 业务规则配置 (10 条锁定规则中的相关阈值)
+petclinic:
+  appointment:
+    slot-duration-minutes: 30 # 每 30 分钟一个号源 slot
+    slot-capacity: 2          # 每个 slot 容量为 2
+    advance-days: 7           # 允许预约未来 7 天
+    cancel-deadline-hours: 2  # 提前 2 小时可取消
+    missed-limit: 2           # 累计爽约 2 次
+    restrict-days: 7          # 爽约限制预约 7 天
+    check-in-early-minutes: 30 # 就诊前 30 分钟可签到
+    late-tolerance-minutes: 15 # 迟到 15 分钟内保留，超时转普通队列
+  vaccine:
+    remind-days-in-advance: 7 # 疫苗/驱虫到期提前 7 天提醒
+
+logging:
+  level:
+    com.petclinic: debug
+    org.springframework.web: info

@@ -1,0 +1,145 @@
+{
+  "pages": [
+    {
+      "path": "pages/home/home",
+      "style": {
+        "navigationBarTitleText": "小萌兽宠物医院",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/appointment/appointment",
+      "style": {
+        "navigationBarTitleText": "预约挂号"
+      }
+    },
+    {
+      "path": "pages/message/message",
+      "style": {
+        "navigationBarTitleText": "消息通知",
+        "enablePullDownRefresh": true
+      }
+    },
+    {
+      "path": "pages/mine/mine",
+      "style": {
+        "navigationBarTitleText": "个人中心"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "宠主登录",
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/appointment/detail",
+      "style": {
+        "navigationBarTitleText": "预约挂号详情"
+      }
+    }
+  ],
+  "subPackages": [
+    {
+      "root": "pages/pet",
+      "pages": [
+        {
+          "path": "list",
+          "style": {
+            "navigationBarTitleText": "我的宠物",
+            "enablePullDownRefresh": true
+          }
+        },
+        {
+          "path": "detail",
+          "style": {
+            "navigationBarTitleText": "宠物档案"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/vaccine",
+      "pages": [
+        {
+          "path": "list",
+          "style": {
+            "navigationBarTitleText": "电子疫苗本"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/queue",
+      "pages": [
+        {
+          "path": "progress",
+          "style": {
+            "navigationBarTitleText": "候诊排队进度"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/record",
+      "pages": [
+        {
+          "path": "detail",
+          "style": {
+            "navigationBarTitleText": "门诊病历详情"
+          }
+        }
+      ]
+    },
+    {
+      "root": "pages/bill",
+      "pages": [
+        {
+          "path": "pay",
+          "style": {
+            "navigationBarTitleText": "门诊就诊缴费"
+          }
+        }
+      ]
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "宠物门诊",
+    "navigationBarBackgroundColor": "#FFFFFF",
+    "backgroundColor": "#F7F8FA"
+  },
+  "tabBar": {
+    "color": "#8C8C8C",
+    "selectedColor": "#FF9A3C",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/home/home",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png",
+        "text": "首页"
+      },
+      {
+        "pagePath": "pages/appointment/appointment",
+        "iconPath": "static/tabbar/appointment.png",
+        "selectedIconPath": "static/tabbar/appointment-active.png",
+        "text": "预约"
+      },
+      {
+        "pagePath": "pages/message/message",
+        "iconPath": "static/tabbar/message.png",
+        "selectedIconPath": "static/tabbar/message-active.png",
+        "text": "消息"
+      },
+      {
+        "pagePath": "pages/mine/mine",
+        "iconPath": "static/tabbar/mine.png",
+        "selectedIconPath": "static/tabbar/mine-active.png",
+        "text": "我的"
+      }
+    ]
+  }
+}

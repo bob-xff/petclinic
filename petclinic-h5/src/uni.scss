@@ -1,0 +1,62 @@
+/* uni.scss 全局样式变量 */
+
+/* 品牌色彩体系 */
+$primary: #FF9A3C;          // 核心主色：暖橙黄色（活力、亲和、宠物友好）
+$primary-light: #FFF5EC;    // 主色浅背景
+$primary-dark: #E68225;     // 主色深色/悬停/激活
+$primary-gradient: linear-gradient(135deg, #FFA958 0%, #FF8A1E 100%);
+
+/* 状态色 */
+$success: #52C41A;          // 成功（预约成功、已支付、已完成）
+$success-light: #F6FFED;
+$warning: #FAAD14;          // 警告/提醒（候诊中、爽约预警）
+$warning-light: #FFFBE6;
+$danger: #FF4D4F;           // 危险/急症/过号（已取消、爽约）
+$danger-light: #FFF1F0;
+$info: #1890FF;             // 信息（叫号中、检查中）
+$info-light: #E6F7FF;
+
+/* 中性色 / 文字与背景 */
+$text-main: #262626;        // 主要文字
+$text-regular: #595959;     // 常规文字
+$text-secondary: #8C8C8C;   // 次要文字 / 标签说明
+$text-placeholder: #BFBFBF; // 占位符文字
+$text-white: #FFFFFF;       // 白色文字
+
+$bg-page: #F7F8FA;          // 页面全局背景色
+$bg-card: #FFFFFF;          // 卡片背景色
+$bg-gray: #F0F2F5;          // 浅灰区块背景
+
+/* 边框与分割线 */
+$border-color: #F0F0F0;
+$border-light: #FAFAFA;
+$border-dark: #D9D9D9;
+
+/* 圆角规范 */
+$radius-xs: 4rpx;
+$radius-sm: 8rpx;
+$radius-base: 16rpx;
+$radius-lg: 24rpx;
+$radius-xl: 32rpx;
+$radius-round: 999rpx;
+
+/* 间距规范 */
+$spacing-xs: 8rpx;
+$spacing-sm: 16rpx;
+$spacing-base: 24rpx;
+$spacing-lg: 32rpx;
+$spacing-xl: 48rpx;
+
+/* 字体大小规范 */
+$font-xs: 20rpx;
+$font-sm: 24rpx;
+$font-base: 28rpx;
+$font-md: 32rpx;
+$font-lg: 36rpx;
+$font-xl: 44rpx;
+$font-hero: 52rpx;
+
+/* 阴影规范 */
+$shadow-sm: 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+$shadow-base: 0 4rpx 16rpx rgba(0, 0, 0, 0.06);
+$shadow-lg: 0 8rpx 24rpx rgba(255, 154, 60, 0.18);

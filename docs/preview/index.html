@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小萌兽宠物医院 · 多端协同全链路页面预览 (v1.0)</title>
+  <style>
+    :root {
+      --primary: #2563EB;
+      --primary-light: #EFF6FF;
+      --success: #10B981;
+      --warning: #F59E0B;
+      --danger: #EF4444;
+      --dark-bg: #0F172A;
+      --card-bg: #1E293B;
+      --border-color: #E2E8F0;
+      --text-main: #1E293B;
+      --text-sub: #64748B;
+      --h5-primary: #FF9A3C;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+    body { background-color: #F8FAFC; color: var(--text-main); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+    /* 顶部导航控制条 */
+    .top-bar {
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .brand-title { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; color: #1E293B; }
+    .brand-title span.badge { background: #2563EB; color: white; font-size: 11px; padding: 2px 8px; border-radius: 12px; font-weight: 500; }
+    .tabs-nav { display: flex; gap: 8px; }
+    .tab-btn {
+      padding: 8px 16px;
+      border: 1px solid var(--border-color);
+      background: white;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      color: var(--text-sub);
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+      box-shadow: 0 2px 6px rgba(37,99,235,0.3);
+    }
+    .tab-btn:hover:not(.active) { background: #F1F5F9; color: var(--text-main); }
+
+    /* 主展示视口区 */
+    .preview-viewport {
+      flex: 1;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      background: #F1F5F9;
+    }
+    .view-card { display: none; width: 100%; max-width: 1380px; background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); overflow: hidden; border: 1px solid var(--border-color); }
+    .view-card.active { display: block; animation: fadeIn 0.3s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* 视图 1: 医生接诊工作台 (Consultation) */
+    .pc-layout { display: flex; height: 780px; }
+    .pc-sidebar { width: 220px; background: #0F172A; color: #94A3B8; padding: 20px 0; display: flex; flex-direction: column; }
+    .pc-logo { padding: 0 20px 20px; color: white; font-size: 16px; font-weight: bold; border-bottom: 1px solid #1E293B; }
+    .pc-menu-item { padding: 12px 20px; display: flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; }
+    .pc-menu-item.active { background: #2563EB; color: white; font-weight: 600; }
+    .pc-content { flex: 1; display: flex; flex-direction: column; background: #F8FAFC; }
+    .pc-header { height: 56px; background: white; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; padding: 0 24px; }
+    .consult-body { flex: 1; display: flex; padding: 16px; gap: 16px; overflow: hidden; }
+    .patient-col { width: 280px; background: white; border-radius: 8px; border: 1px solid var(--border-color); display: flex; flex-direction: column; }
+    .emr-col { flex: 1; background: white; border-radius: 8px; border: 1px solid var(--border-color); padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+    .history-col { width: 300px; background: white; border-radius: 8px; border: 1px solid var(--border-color); padding: 16px; overflow-y: auto; }
+
+    /* 表单与卡片样式 */
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-label { font-size: 12px; font-weight: 600; color: #475569; }
+    .form-label.required::after { content: " *"; color: var(--danger); }
+    .input-box { border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 12px; font-size: 13px; outline: none; }
+    .textarea-box { border: 1px solid #CBD5E1; border-radius: 6px; padding: 8px 12px; font-size: 13px; height: 70px; resize: none; outline: none; }
+    .patient-item { padding: 12px 16px; border-bottom: 1px solid #F1F5F9; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+    .patient-item.active { background: #EFF6FF; border-left: 4px solid var(--primary); }
+    .badge-calling { background: #FEF3C7; color: #D97706; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: bold; }
+    .badge-wait { background: #E2E8F0; color: #475569; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+
+    /* 视图 2: 候诊大屏 (/screen) */
+    .screen-preview { background: #0B1120; color: white; border-radius: 12px; padding: 24px; height: 780px; display: flex; flex-direction: column; }
+    .scr-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1E293B; padding-bottom: 16px; }
+    .scr-title { font-size: 26px; font-weight: 800; color: #38BDF8; letter-spacing: 1px; }
+    .scr-status { display: flex; align-items: center; gap: 16px; }
+    .scr-dot { width: 10px; height: 10px; border-radius: 50%; background: #10B981; box-shadow: 0 0 10px #10B981; }
+    .scr-rooms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin: 24px 0; }
+    .scr-room-card { background: #1E293B; border-radius: 10px; border: 1px solid #334155; padding: 20px; display: flex; flex-direction: column; align-items: center; position: relative; }
+    .scr-room-card.calling { border-color: #38BDF8; box-shadow: 0 0 20px rgba(56,189,248,0.25); background: linear-gradient(180deg, #1E293B 0%, #0F172A 100%); }
+    .scr-room-num { font-size: 36px; font-weight: 900; color: #F59E0B; margin: 12px 0 6px; }
+    .scr-patient { font-size: 22px; font-weight: bold; color: #F8FAFC; }
+    .scr-waiting-bar { flex: 1; background: #1E293B; border-radius: 10px; padding: 16px 24px; border: 1px solid #334155; display: flex; flex-direction: column; }
+
+    /* 视图 3: 移动端 H5 容器 */
+    .mobile-frame-wrapper { display: flex; justify-content: center; width: 100%; gap: 30px; }
+    .mobile-frame {
+      width: 375px;
+      height: 720px;
+      background: white;
+      border: 12px solid #1E293B;
+      border-radius: 40px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+      position: relative;
+    }
+    .mobile-notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 140px; height: 22px; background: #1E293B; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; z-index: 99; }
+    .mobile-screen { flex: 1; overflow-y: auto; background: #F8FAFC; display: flex; flex-direction: column; padding-top: 24px; }
+    .h5-header { background: #FF9A3C; color: white; padding: 16px; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+    .h5-pet-card { background: white; border-radius: 12px; padding: 14px; margin: -20px 14px 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 12px; }
+    .h5-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 10px 14px; }
+    .h5-grid-item { background: white; border-radius: 10px; padding: 12px 6px; text-align: center; font-size: 11px; font-weight: 600; color: #475569; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+    .h5-tabbar { height: 54px; background: white; border-top: 1px solid #E2E8F0; display: flex; justify-content: space-around; align-items: center; font-size: 11px; color: #64748B; }
+    .h5-tabbar .active { color: #FF9A3C; font-weight: bold; }
+
+    /* 视图 4: 院长经营数据看板 (BI Dashboard) */
+    .bi-dashboard { padding: 24px; display: flex; flex-direction: column; gap: 20px; height: 780px; overflow-y: auto; background: #F8FAFC; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .kpi-card { background: white; border-radius: 10px; border: 1px solid var(--border-color); padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+    .kpi-title { font-size: 13px; color: var(--text-sub); font-weight: 500; }
+    .kpi-value { font-size: 28px; font-weight: 800; color: #0F172A; }
+    .kpi-trend { font-size: 12px; color: #10B981; font-weight: 600; }
+    .charts-row { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+    .chart-box { background: white; border-radius: 10px; border: 1px solid var(--border-color); padding: 20px; height: 320px; display: flex; flex-direction: column; }
+    .chart-header { font-size: 15px; font-weight: 700; color: #1E293B; margin-bottom: 16px; }
+
+    .btn-primary { background: var(--primary); color: white; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn-warning { background: var(--warning); color: white; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    .btn-danger { background: var(--danger); color: white; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  </style>
+</head>
+<body>
+
+  <!-- 顶部导航栏 -->
+  <header class="top-bar">
+    <div class="brand-title">
+      <span>🐾 小萌兽宠物医院全流程平台</span>
+      <span class="badge">v1.0 稳定版</span>
+    </div>
+
+    <nav class="tabs-nav">
+      <button class="tab-btn active" onclick="switchView('view-consultation')">🖥️ PC 医生接诊工作台</button>
+      <button class="tab-btn" onclick="switchView('view-screen')">📺 候诊大屏 (/screen)</button>
+      <button class="tab-btn" onclick="switchView('view-cashier')">💰 签到分诊与先诊后付</button>
+      <button class="tab-btn" onclick="switchView('view-h5')">📱 移动 H5 宠主端</button>
+      <button class="tab-btn" onclick="switchView('view-bi')">📊 院长经营数据看板</button>
+    </nav>
+  </header>
+
+  <!-- 视口区 -->
+  <main class="preview-viewport">
+
+    <!-- 视图 1: PC 医生接诊工作台 -->
+    <div id="view-consultation" class="view-card active">
+      <div class="pc-layout">
+        <aside class="pc-sidebar">
+          <div class="pc-logo">🐾 小萌兽医生端</div>
+          <div class="pc-menu-item"><span style="font-size:16px">📋</span> 今日工作台</div>
+          <div class="pc-menu-item active"><span style="font-size:16px">🩺</span> 门诊接诊台</div>
+          <div class="pc-menu-item"><span style="font-size:16px">💉</span> 疫苗与驱虫</div>
+          <div class="pc-menu-item"><span style="font-size:16px">💊</span> 处方与发药</div>
+          <div class="pc-menu-item"><span style="font-size:16px">🔬</span> 检验化验单</div>
+          <div class="pc-menu-item" style="margin-top:auto"><span style="font-size:16px">⚙️</span> 系统设置</div>
+        </aside>
+
+        <section class="pc-content">
+          <header class="pc-header">
+            <div style="font-weight:700;font-size:15px;color:#1E293B">1号内科诊室 · 坐诊医生：张晨 (主治兽医师)</div>
+            <div style="display:flex;gap:10px;align-items:center">
+              <span class="badge-calling">● 正在接诊: A001 豆豆 (金毛)</span>
+              <button class="btn-primary" style="padding:6px 12px;font-size:12px">🔔 呼叫下一位</button>
+              <button class="btn-warning" style="padding:6px 12px;font-size:12px">⏭️ 顺延过号</button>
+            </div>
+          </header>
+
+          <div class="consult-body">
+            <!-- 患者候诊列表 -->
+            <div class="patient-col">
+              <div style="padding:14px;border-bottom:1px solid #E2E8F0;font-weight:700;font-size:13px">诊室候诊队列 (3人等待)</div>
+              <div class="patient-item active">
+                <span style="font-size:24px">🐕</span>
+                <div style="flex:1">
+                  <div style="font-weight:700;font-size:13px">A001 豆豆 (金毛犬)</div>
+                  <div style="font-size:11px;color:#64748B">宠主: 王先生 · 预约时段 09:00</div>
+                </div>
+                <span class="badge-calling">在诊中</span>
+              </div>
+              <div class="patient-item">
+                <span style="font-size:24px">🐈</span>
+                <div style="flex:1">
+                  <div style="font-weight:700;font-size:13px">A002 咪咪 (英国短毛猫)</div>
+                  <div style="font-size:11px;color:#64748B">宠主: 李女士 · 预约时段 09:30</div>
+                </div>
+                <span class="badge-wait">等候</span>
+              </div>
+              <div class="patient-item">
+                <span style="font-size:24px">🐕</span>
+                <div style="flex:1">
+                  <div style="font-weight:700;font-size:13px">A003 可乐 (柯基犬)</div>
+                  <div style="font-size:11px;color:#64748B">宠主: 赵女士 · 预约时段 10:00</div>
+                </div>
+                <span class="badge-wait">等候</span>
+              </div>
+            </div>
+
+            <!-- EMR 电子病历录入区 (规则6: 主诉/诊断/体重必填) -->
+            <div class="emr-col">
+              <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #E2E8F0;padding-bottom:10px">
+                <h3 style="font-size:15px;color:#0F172A">门诊电子病历 (SOAP 格式录入)</h3>
+                <span style="font-size:12px;color:#10B981;font-weight:600">● 病历状态: 草稿编辑中 (提交后将锁定)</span>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div class="form-group">
+                  <label class="form-label required">本次实测体重 (kg - 同步成长曲线)</label>
+                  <input type="number" class="input-box" value="28.5" step="0.1">
+                </div>
+                <div class="form-group">
+                  <label class="form-label required">临床初步诊断</label>
+                  <input type="text" class="input-box" value="急性细菌性胃肠炎 / 轻度脱水">
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label required">主诉与发病经过 (发病时长与主要症状)</label>
+                <textarea class="textarea-box">病犬近2天出现精神沉郁、食欲废绝，伴随呕吐胃内容物3次，黄色稀便带少量黏液，体温39.2℃。</textarea>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label">体格检查 (视触叩听)</label>
+                <textarea class="textarea-box" style="height:50px">腹壁触诊敏感有轻度抗拒，黏膜稍潮红，毛细血管再充盈时间 CRT≈2s，听诊肠蠕动音亢进。</textarea>
+              </div>
+
+              <!-- 关联开具处方与检查 -->
+              <div style="background:#F1F5F9;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span style="font-size:13px;font-weight:700">💊 开立门诊处方 (强关联诊断)</span>
+                  <button class="btn-primary" style="padding:4px 10px;font-size:11px">+ 添加药品</button>
+                </div>
+                <table style="width:100%;font-size:12px;border-collapse:collapse;text-align:left">
+                  <tr style="color:#64748B;border-bottom:1px solid #CBD5E1">
+                    <th style="padding:4px">药品名称</th><th>规格</th><th>用法用量</th><th>数量</th><th>小计</th>
+                  </tr>
+                  <tr style="border-bottom:1px solid #E2E8F0">
+                    <td style="padding:6px 4px;font-weight:600">速诺 (阿莫西林克拉维酸钾片)</td>
+                    <td>50mg*10片</td><td>口服 每日2次 每次1片</td><td>2盒</td><td>￥90.00</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:6px 4px;font-weight:600">普拿疼益生菌膏剂</td>
+                    <td>30ml/支</td><td>口服 每日1次 每次3ml</td><td>1支</td><td>￥65.00</td>
+                  </tr>
+                </table>
+              </div>
+
+              <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:auto">
+                <button class="btn-warning" style="background:#64748B">暂存草稿</button>
+                <button class="btn-primary" style="background:#10B981">正式提交并开单 (流转至待缴费)</button>
+              </div>
+            </div>
+
+            <!-- 右侧历史时间线 -->
+            <div class="history-col">
+              <div style="font-weight:700;font-size:13px;margin-bottom:12px">🐕 豆豆的历史就诊与健康时间线</div>
+              <div style="border-left:2px solid #3B82F6;padding-left:12px;display:flex;flex-direction:column;gap:14px;font-size:12px">
+                <div>
+                  <div style="color:#2563EB;font-weight:700">2026-09-15 门诊</div>
+                  <div style="color:#334155">皮肤刮片检查 / 脓皮症</div>
+                  <div style="color:#94A3B8;font-size:11px">称重: 27.8 kg · 主诊: 张晨</div>
+                </div>
+                <div>
+                  <div style="color:#10B981;font-weight:700">2026-05-10 疫苗接种</div>
+                  <div style="color:#334155">英特威犬用四联联苗第3针</div>
+                  <div style="color:#94A3B8;font-size:11px">称重: 26.0 kg · 下次到期: 2027-05-10</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- 视图 2: 候诊大屏 (/screen) -->
+    <div id="view-screen" class="view-card">
+      <div class="screen-preview">
+        <header class="scr-header">
+          <div>
+            <div class="scr-title">小萌兽宠物医院 · 门诊实时候诊大屏</div>
+            <div style="font-size:11px;color:#94A3B8;letter-spacing:1px">PET CLINIC REAL-TIME QUEUE SYSTEM</div>
+          </div>
+          <div class="scr-status">
+            <div style="display:flex;align-items:center;gap:6px;font-size:13px;color:#10B981">
+              <div class="scr-dot"></div> WS 实时推送连通
+            </div>
+            <div style="background:#1E293B;padding:6px 14px;border-radius:20px;font-size:13px;border:1px solid #334155">
+              🔊 语音播报: 已启用
+            </div>
+            <div style="font-size:18px;font-weight:bold;color:#38BDF8">
+              10:45:32
+            </div>
+          </div>
+        </header>
+
+        <!-- 3 诊室并行卡片 -->
+        <div class="scr-rooms">
+          <div class="scr-room-card calling">
+            <span style="background:#38BDF8;color:#0F172A;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:bold">正在呼叫</span>
+            <div class="scr-room-num">1号内科诊室</div>
+            <div style="font-size:13px;color:#94A3B8;margin-bottom:8px">101室 · 张晨 医师</div>
+            <div style="font-size:42px;font-weight:900;color:#F59E0B;letter-spacing:2px">A001</div>
+            <div class="scr-patient">豆** <span style="font-size:14px;color:#94A3B8">(金毛犬)</span></div>
+          </div>
+
+          <div class="scr-room-card calling">
+            <span style="background:#38BDF8;color:#0F172A;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:bold">正在呼叫</span>
+            <div class="scr-room-num">2号外科诊室</div>
+            <div style="font-size:13px;color:#94A3B8;margin-bottom:8px">102室 · 李林 医师</div>
+            <div style="font-size:42px;font-weight:900;color:#F59E0B;letter-spacing:2px">B004</div>
+            <div class="scr-patient">乐** <span style="font-size:14px;color:#94A3B8">(泰迪犬)</span></div>
+          </div>
+
+          <div class="scr-room-card">
+            <span style="background:#64748B;color:white;padding:2px 10px;border-radius:12px;font-size:11px;font-weight:bold">坐诊中</span>
+            <div class="scr-room-num" style="color:#94A3B8">3号疫苗保健室</div>
+            <div style="font-size:13px;color:#94A3B8;margin-bottom:8px">103室 · 王芳 医师</div>
+            <div style="font-size:42px;font-weight:900;color:#64748B;letter-spacing:2px">C002</div>
+            <div class="scr-patient">雪** <span style="font-size:14px;color:#94A3B8">(布偶猫)</span></div>
+          </div>
+        </div>
+
+        <!-- 候诊队列滚动条 (隐私脱敏: 隐去手机号与全名) -->
+        <div class="scr-waiting-bar">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <span style="font-size:14px;font-weight:700;color:#38BDF8">📢 当前候诊排队顺位 (请留意大厅语音叫号)</span>
+            <span style="font-size:12px;color:#94A3B8">共 6 位爱宠候诊中 · 隐私脱敏保护</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(6, 1fr);gap:12px">
+            <div style="background:#0F172A;padding:10px;border-radius:8px;text-align:center;border:1px solid #334155">
+              <div style="color:#F59E0B;font-weight:bold;font-size:16px">A002</div>
+              <div style="font-size:12px;margin-top:2px">咪** (英短猫)</div>
+              <div style="font-size:10px;color:#64748B">1号内科诊室</div>
+            </div>
+            <div style="background:#0F172A;padding:10px;border-radius:8px;text-align:center;border:1px solid #334155">
+              <div style="color:#F59E0B;font-weight:bold;font-size:16px">A003</div>
+              <div style="font-size:12px;margin-top:2px">可** (柯基犬)</div>
+              <div style="font-size:10px;color:#64748B">1号内科诊室</div>
+            </div>
+            <div style="background:#0F172A;padding:10px;border-radius:8px;text-align:center;border:1px solid #334155">
+              <div style="color:#F59E0B;font-weight:bold;font-size:16px">B005</div>
+              <div style="font-size:12px;margin-top:2px">哈** (边牧)</div>
+              <div style="font-size:10px;color:#64748B">2号外科诊室</div>
+            </div>
+            <div style="background:#0F172A;padding:10px;border-radius:8px;text-align:center;border:1px solid #334155">
+              <div style="color:#F59E0B;font-weight:bold;font-size:16px">C003</div>
+              <div style="font-size:12px;margin-top:2px">糖** (暹罗猫)</div>
+              <div style="font-size:10px;color:#64748B">3号疫苗保健</div>
+            </div>
+            <div style="background:#0F172A;padding:10px;border-radius:8px;text-align:center;border:1px solid #334155">
+              <div style="color:#94A3B8;font-weight:bold;font-size:16px">A004</div>
+              <div style="font-size:12px;margin-top:2px">毛** (柴犬)</div>
+              <div style="font-size:10px;color:#64748B">1号内科诊室</div>
+            </div>
+            <div style="background:#0F172A;padding:10px;border-radius:8px;text-align:center;border:1px solid #334155">
+              <div style="color:#94A3B8;font-weight:bold;font-size:16px">C004</div>
+              <div style="font-size:12px;margin-top:2px">大** (萨摩耶)</div>
+              <div style="font-size:10px;color:#64748B">3号疫苗保健</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 视图 3: 前台分诊签到与收费退费台 -->
+    <div id="view-cashier" class="view-card">
+      <div style="padding:24px;display:flex;flex-direction:column;gap:20px;height:780px;overflow-y:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #E2E8F0;padding-bottom:12px">
+          <div>
+            <h2 style="font-size:18px;color:#0F172A">前台工作台 · 到店核销签到与先诊后付收银</h2>
+            <p style="font-size:12px;color:#64748B;margin-top:2px">支持扫码预约核销、现场快速发号、处方结算、化验与发药核验</p>
+          </div>
+          <div style="display:flex;gap:10px">
+            <input type="text" class="input-box" placeholder="输入预约码/手机号/宠物名..." style="width:260px">
+            <button class="btn-primary">🔍 快速核销签到</button>
+          </div>
+        </div>
+
+        <!-- 签到与待结清单两栏 -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+          <!-- 签到核销管理 -->
+          <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:16px">
+            <h3 style="font-size:14px;color:#1E293B;margin-bottom:12px">📋 今日预约到店待核销 (预约前30分钟可签到)</h3>
+            <table style="width:100%;font-size:12px;border-collapse:collapse;text-align:left">
+              <tr style="border-bottom:1px solid #E2E8F0;color:#64748B">
+                <th style="padding:8px 4px">预约单号</th><th>宠物</th><th>科室/医生</th><th>预约时段</th><th>操作</th>
+              </tr>
+              <tr style="border-bottom:1px solid #F1F5F9">
+                <td style="padding:10px 4px;font-weight:600">APT20261118001</td>
+                <td>🐕 豆豆 (金毛)</td><td>内科 / 张晨</td><td>09:00-09:30</td>
+                <td><button class="btn-primary" style="padding:4px 8px;font-size:11px">核销签到</button></td>
+              </tr>
+              <tr style="border-bottom:1px solid #F1F5F9">
+                <td style="padding:10px 4px;font-weight:600">APT20261118002</td>
+                <td>🐈 咪咪 (英短)</td><td>内科 / 张晨</td><td>09:30-10:00</td>
+                <td><button class="btn-primary" style="padding:4px 8px;font-size:11px">核销签到</button></td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- 先诊后付结算管理 (规则7: 未发药可退，已执行化验不可退) -->
+          <div style="background:#FFFFFF;border:1px solid #E2E8F0;border-radius:8px;padding:16px">
+            <h3 style="font-size:14px;color:#1E293B;margin-bottom:12px">💳 门诊收费结账台 (先诊后付结算单 BIL20261118001)</h3>
+            <div style="background:#F8FAFC;border-radius:6px;padding:12px;margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:bold">
+                <span>患者: 豆豆 (金毛犬)</span>
+                <span style="color:#EF4444">待缴费: ￥175.00</span>
+              </div>
+              <div style="font-size:11px;color:#64748B;margin-top:4px">开单医生: 张晨 · 就诊编号: VST202611180001</div>
+            </div>
+
+            <table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:16px">
+              <tr style="border-bottom:1px solid #E2E8F0;color:#64748B">
+                <th style="padding:6px 4px">项目分类</th><th>项目名称</th><th>单价</th><th>数量</th><th>是否可退</th>
+              </tr>
+              <tr style="border-bottom:1px solid #F1F5F9">
+                <td style="padding:8px 4px">挂号诊查</td><td>基础诊查费</td><td>￥20.00</td><td>1</td>
+                <td><span style="color:#10B981">可退款</span></td>
+              </tr>
+              <tr style="border-bottom:1px solid #F1F5F9">
+                <td style="padding:8px 4px">处方药品</td><td>速诺片 50mg*10片</td><td>￥45.00</td><td>2</td>
+                <td><span style="color:#10B981">未发药可退</span></td>
+              </tr>
+              <tr style="border-bottom:1px solid #F1F5F9">
+                <td style="padding:8px 4px">化验检查</td><td>血常规五分类全血</td><td>￥65.00</td><td>1</td>
+                <td><span style="color:#EF4444">已采检不可退</span></td>
+              </tr>
+            </table>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px">
+              <button class="btn-danger" style="padding:6px 14px">办理退费审核</button>
+              <button class="btn-primary" style="background:#10B981;padding:6px 14px">确认现金/扫码代结 (模拟支付)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 视图 4: 移动 H5 宠主端多端协同 -->
+    <div id="view-h5" class="view-card">
+      <div style="padding:24px;display:flex;flex-direction:column;align-items:center;background:#F1F5F9">
+        <div style="text-align:center;margin-bottom:16px">
+          <h2 style="font-size:18px;color:#0F172A">宠物主移动 H5 端 (uni-app) · 多宠家庭与掌上就医</h2>
+          <p style="font-size:12px;color:#64748B;margin-top:4px">包含多宠无缝切换、预约挂号分时选号、实时候诊排队查看、在线模拟缴费与电子疫苗本</p>
+        </div>
+
+        <div class="mobile-frame-wrapper">
+          <!-- 手机屏幕 1: 首页与多宠档案 -->
+          <div class="mobile-frame">
+            <div class="mobile-notch"></div>
+            <div class="mobile-screen">
+              <div class="h5-header">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                  <span style="font-weight:bold;font-size:16px">小萌兽宠物医院</span>
+                  <span style="font-size:12px;background:rgba(255,255,255,0.25);padding:2px 8px;border-radius:10px">🔔 1条提醒</span>
+                </div>
+                <div style="font-size:11px;opacity:0.9">用心守护每一个小毛孩子</div>
+              </div>
+
+              <!-- 我的宠物卡片 (支持多宠滑动切换) -->
+              <div class="h5-pet-card">
+                <span style="font-size:36px">🐕</span>
+                <div style="flex:1">
+                  <div style="font-weight:bold;font-size:14px;color:#0F172A">豆豆 · 金毛寻回犬</div>
+                  <div style="font-size:11px;color:#64748B;margin-top:2px">公 · 2岁3个月 · 最新体重 28.5 kg</div>
+                </div>
+                <span style="color:#FF9A3C;font-size:11px;font-weight:600">切换宠物 ❯</span>
+              </div>
+
+              <!-- 4宫格金刚区 -->
+              <div class="h5-grid">
+                <div class="h5-grid-item"><div style="font-size:22px">📅</div>预约挂号</div>
+                <div class="h5-grid-item"><div style="font-size:22px">💉</div>电子疫苗本</div>
+                <div class="h5-grid-item"><div style="font-size:22px">⏳</div>候诊排队</div>
+                <div class="h5-grid-item"><div style="font-size:22px">🧾</div>在线缴费</div>
+              </div>
+
+              <!-- 今日就医提醒待办 -->
+              <div style="padding:10px 14px">
+                <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:8px;padding:12px;display:flex;gap:10px;align-items:center">
+                  <span style="font-size:20px">⏰</span>
+                  <div style="flex:1">
+                    <div style="font-size:12px;font-weight:bold;color:#B45309">今日预约提醒 (1号内科诊室)</div>
+                    <div style="font-size:11px;color:#D97706">就诊时段 09:00-09:30 · 请提前30分钟到前台签到</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 底部 TabBar -->
+              <div class="h5-tabbar" style="margin-top:auto">
+                <div class="active">🏠 首页</div>
+                <div>📅 预约</div>
+                <div>💬 消息</div>
+                <div>👤 我的</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 手机屏幕 2: 实时候诊排队查看与电子疫苗本 -->
+          <div class="mobile-frame">
+            <div class="mobile-notch"></div>
+            <div class="mobile-screen">
+              <div style="background:#2563EB;color:white;padding:16px;text-align:center;font-weight:bold;font-size:15px">
+                实时候诊进度 (WebSocket 联动)
+              </div>
+
+              <div style="padding:20px;text-align:center;background:white;margin:14px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.05)">
+                <div style="font-size:12px;color:#64748B">您的就诊票号</div>
+                <div style="font-size:42px;font-weight:900;color:#2563EB;margin:6px 0">A002</div>
+                <div style="display:inline-block;background:#EFF6FF;color:#2563EB;padding:4px 12px;border-radius:20px;font-size:12px;font-weight:bold">
+                  候诊中 · 前面仅剩 1 位爱宠
+                </div>
+                <div style="font-size:11px;color:#94A3B8;margin-top:10px">分配诊室: 1号内科诊室 (101室 · 张晨医生)</div>
+              </div>
+
+              <!-- 疫苗本展示 -->
+              <div style="margin:0 14px;background:white;border-radius:12px;padding:14px;box-shadow:0 2px 8px rgba(0,0,0,0.05)">
+                <div style="font-size:13px;font-weight:bold;margin-bottom:10px">💉 豆豆的电子疫苗与驱虫本</div>
+                <div style="border-left:2px solid #10B981;padding-left:10px;font-size:12px;display:flex;flex-direction:column;gap:8px">
+                  <div>
+                    <div style="color:#0F172A;font-weight:600">英特威犬用四联联苗 (第3针)</div>
+                    <div style="color:#64748B;font-size:11px">接种日期: 2026-05-10 · 批号: 2026A891</div>
+                    <div style="color:#10B981;font-size:11px;font-weight:bold">下针提醒: 2027-05-10 (到期前7天将提醒)</div>
+                  </div>
+                  <div>
+                    <div style="color:#0F172A;font-weight:600">爱沃克体外驱虫滴剂</div>
+                    <div style="color:#64748B;font-size:11px">滴用日期: 2026-10-18 · 下次建议: 2026-11-18</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="h5-tabbar" style="margin-top:auto">
+                <div>🏠 首页</div>
+                <div>📅 预约</div>
+                <div class="active">⏳ 进度</div>
+                <div>👤 我的</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 视图 5: 院长经营数据看板 (BI Dashboard) -->
+    <div id="view-bi" class="view-card">
+      <div class="bi-dashboard">
+        <div>
+          <h2 style="font-size:18px;color:#0F172A">院长经营综合数据看板 · 诊疗业务大盘</h2>
+          <p style="font-size:12px;color:#64748B;margin-top:2px">实时监控门诊客流、营收大盘、各科室客单价分布与复诊率指标</p>
+        </div>
+
+        <div class="kpi-row">
+          <div class="kpi-card">
+            <span class="kpi-title">今日总就诊门诊量</span>
+            <span class="kpi-value">48 <small style="font-size:14px;color:#64748B">只</small></span>
+            <span class="kpi-trend">↑ 较昨日增长 12.5%</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">今日门诊实收营收</span>
+            <span class="kpi-value">￥8,940 <small style="font-size:14px;color:#64748B">元</small></span>
+            <span class="kpi-trend">↑ 较昨日增长 8.3%</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">平均就诊客单价</span>
+            <span class="kpi-value">￥186.2 <small style="font-size:14px;color:#64748B">元</small></span>
+            <span class="kpi-trend">● 保持平稳 (药品占58%)</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">7日建议复诊履约率</span>
+            <span class="kpi-value">74.2%</span>
+            <span class="kpi-trend">↑ 较上周提升 5.1%</span>
+          </div>
+        </div>
+
+        <div class="charts-row">
+          <div class="chart-box">
+            <div class="chart-header">📈 近 15 天门诊量趋势折线走势图</div>
+            <!-- 纯CSS仿真柱状/折线图 -->
+            <div style="flex:1;display:flex;align-items:flex-end;gap:16px;padding:20px 10px;border-bottom:1px solid #CBD5E1">
+              <div style="height:45%;width:100%;background:#3B82F6;border-radius:4px 4px 0 0;text-align:center;color:white;font-size:11px">32</div>
+              <div style="height:55%;width:100%;background:#3B82F6;border-radius:4px 4px 0 0;text-align:center;color:white;font-size:11px">38</div>
+              <div style="height:50%;width:100%;background:#3B82F6;border-radius:4px 4px 0 0;text-align:center;color:white;font-size:11px">35</div>
+              <div style="height:65%;width:100%;background:#3B82F6;border-radius:4px 4px 0 0;text-align:center;color:white;font-size:11px">42</div>
+              <div style="height:70%;width:100%;background:#3B82F6;border-radius:4px 4px 0 0;text-align:center;color:white;font-size:11px">45</div>
+              <div style="height:85%;width:100%;background:#10B981;border-radius:4px 4px 0 0;text-align:center;color:white;font-size:11px;font-weight:bold">48</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#64748B;margin-top:8px">
+              <span>11-13</span><span>11-14</span><span>11-15</span><span>11-16</span><span>11-17</span><span>11-18 (今日)</span>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <div class="chart-header">🥧 科室接诊结构与营收占比</div>
+            <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;font-size:13px">
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                  <span>1号内科诊室</span><span style="font-weight:bold">45% (￥4,023)</span>
+                </div>
+                <div style="height:8px;background:#E2E8F0;border-radius:4px;overflow:hidden"><div style="height:100%;width:45%;background:#2563EB"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                  <span>2号外科诊室</span><span style="font-weight:bold">35% (￥3,129)</span>
+                </div>
+                <div style="height:8px;background:#E2E8F0;border-radius:4px;overflow:hidden"><div style="height:100%;width:35%;background:#F59E0B"></div></div>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                  <span>3号疫苗保健室</span><span style="font-weight:bold">20% (￥1,788)</span>
+                </div>
+                <div style="height:8px;background:#E2E8F0;border-radius:4px;overflow:hidden"><div style="height:100%;width:20%;background:#10B981"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    function switchView(viewId) {
+      document.querySelectorAll('.view-card').forEach(card => card.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      
+      const targetCard = document.getElementById(viewId);
+      if (targetCard) targetCard.classList.add('active');
+      
+      event.currentTarget.classList.add('active');
+    }
+  </script>
+</body>
+</html>

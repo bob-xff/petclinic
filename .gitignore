@@ -1,0 +1,74 @@
+# ==========================================
+# PetClinic Git Ignore Configuration
+# ==========================================
+
+# Compiled Class & Java Bytecode
+*.class
+**/target/
+target/
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+
+# Node / Frontend Artifacts & Dependencies
+**/node_modules/
+node_modules/
+**/dist/
+dist/
+dist-ssr/
+*.local
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-debug.log*
+
+# Database & Runtime Data
+**/data/*.db
+**/data/*.mv.db*
+**/data/*.lock.db*
+**/data/*.bak*
+*.mv.db
+*.lock.db
+*.trace.db
+*.db
+
+# Log files
+*.log
+logs/
+*.log.*
+
+# OS generated files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+[Dd]esktop.ini
+
+# IDE & Editor Configurations
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.project
+.classpath
+.settings/
+*.sublime-workspace
+*.sublime-project
+
+# Temporary / Scratch files
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+*~

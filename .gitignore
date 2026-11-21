@@ -68,6 +68,7 @@ Thumbs.db
 # Temporary / Scratch files
 tmp/
 temp/
+scratch/
 *.tmp
 *.bak
 *.swp

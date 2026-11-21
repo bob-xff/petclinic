@@ -1,3 +1,7 @@
+// ==============================================================================
+// 🐾 小萌兽宠物门诊 (PetClinic) · 全局通用样式与临床专业工具类
+// ==============================================================================
+
 @use './variables.scss' as *;
 
 *,
@@ -11,78 +15,157 @@ body {
   margin: 0;
   padding: 0;
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
   color: $text-primary;
   background-color: $bg-color-page;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 #app {
   height: 100%;
 }
 
+// 临床等宽数字强制要求 (票号、金额、体重、时段)
+.tabular-nums,
+.num,
+.ticket-badge,
+.amount-text,
+.weight-value,
+.time-slot-text {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
 // 统一应用内容容器
 .app-container {
-  padding: 18px 20px;
+  padding: 16px 20px;
   min-height: calc(100vh - #{$navbar-height});
 }
 
-// 页面顶部筛选卡片
-.filter-card {
-  margin-bottom: 16px;
-  border-radius: 8px;
+// 统一白色卡片容器
+.med-card {
+  background: $bg-color-card;
+  border-radius: $radius-base;
   border: 1px solid $border-color-base;
-  box-shadow: $box-shadow-base;
+  box-shadow: $box-shadow-subtle;
+  transition: all 0.2s ease;
 
-  .el-card__body {
-    padding: 18px 20px 2px 20px;
+  &.hover-lift:hover {
+    box-shadow: $box-shadow-hover;
+    border-color: $color-primary;
   }
 }
 
-// 页面主内容卡片
-.table-card {
-  border-radius: 8px;
-  border: 1px solid $border-color-base;
-  box-shadow: $box-shadow-base;
+// 临床核心过敏警示条 (红底红字，强制警示)
+.allergy-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  background-color: $color-danger-light;
+  color: $color-danger;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: $radius-sm;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
 
-  .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 15px;
-    font-weight: 600;
-    color: $text-primary;
+// 宠物物种徽章 (犬/猫/异宠)
+.pet-species-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: $radius-full;
+  font-size: 12px;
+  font-weight: 500;
 
-    .header-actions {
-      display: flex;
-      gap: 10px;
-    }
+  &.dog {
+    background-color: #FEF3C7;
+    color: #B45309;
   }
 
-  .pagination-container {
-    margin-top: 18px;
-    display: flex;
-    justify-content: flex-end;
+  &.cat {
+    background-color: #E0E7FF;
+    color: #4338CA;
+  }
+
+  &.exotic {
+    background-color: #FCE7F3;
+    color: #BE185D;
   }
 }
 
-// 状态小圆点与标签
-.status-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
+// 诊室状态胶囊
+.room-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: $radius-full;
+  font-size: 13px;
+  font-weight: 600;
+
+  &.active {
+    background-color: $color-primary-light;
+    color: $color-primary;
+    border: 1px solid $color-primary-tint;
+  }
+
+  &.calling {
+    background-color: $color-accent-light;
+    color: $color-accent;
+    border: 1px solid $color-accent-tint;
+  }
+
+  &.idle {
+    background-color: #F1F5F9;
+    color: $text-secondary;
+  }
+}
+
+// 呼吸灯指示点
+.pulse-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  margin-right: 6px;
-  vertical-align: middle;
+  display: inline-block;
 
-  &.success { background-color: $color-success; }
-  &.warning { background-color: $color-warning; }
-  &.danger { background-color: $color-danger; }
-  &.primary { background-color: $color-primary; }
-  &.info { background-color: $color-info; }
+  &.green {
+    background-color: $color-success;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+  }
+
+  &.amber {
+    background-color: $color-accent;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+    animation: pulse 1.8s infinite;
+  }
+
+  &.teal {
+    background-color: $color-primary;
+    box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.2);
+  }
 }
 
-// Flex 常用工具类
+@keyframes pulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4); }
+  70% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+// 叫号大号票号展示块
+.ticket-number-display {
+  font-family: Inter, monospace;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  font-variant-numeric: tabular-nums;
+  color: $text-primary;
+}
+
+// 常用 Flex 工具类
 .flex-between {
   display: flex;
   justify-content: space-between;
@@ -95,34 +178,17 @@ body {
   align-items: center;
 }
 
-.flex-align-center {
+.flex-align {
   display: flex;
   align-items: center;
 }
 
-.gap-10 {
-  gap: 10px;
+// 页面淡入动效
+.fade-in {
+  animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.gap-16 {
-  gap: 16px;
-}
-
-// 滚动条美化
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }

@@ -3,26 +3,45 @@
     <div class="navbar-left">
       <!-- 菜单折叠切换按钮 -->
       <div class="collapse-btn" @click="$emit('toggle-collapse')">
-        <el-icon :size="20">
+        <el-icon :size="18">
           <Fold v-if="!isCollapse" />
           <Expand v-else />
         </el-icon>
       </div>
 
       <!-- 面包屑导航 -->
-      <el-breadcrumb separator="/">
+      <el-breadcrumb separator="/" class="custom-breadcrumb">
         <el-breadcrumb-item :to="{ path: '/dashboard' }">首页</el-breadcrumb-item>
         <el-breadcrumb-item v-if="currentTitle && currentTitle !== '首页工作台'">
           {{ currentTitle }}
         </el-breadcrumb-item>
       </el-breadcrumb>
+
+      <!-- 诊室运行状态指示胶囊 -->
+      <div class="clinic-status-badge">
+        <span class="pulse-dot green" />
+        <span class="status-text">{{ currentClinicRoomText }}</span>
+      </div>
     </div>
 
     <div class="navbar-right">
+      <!-- 全局快捷检索框 (手机号/宠物名/预约码) -->
+      <div class="global-search-box">
+        <el-input
+          v-model="quickSearchKeyword"
+          placeholder="手机号 / 宠物名 / 预约码快捷检索..."
+          :prefix-icon="Search"
+          size="default"
+          clearable
+          class="search-input"
+          @keyup.enter="handleGlobalSearch"
+        />
+      </div>
+
       <!-- WebSocket 状态指示 -->
       <div class="ws-badge">
         <el-tooltip
-          :content="queueStore.isOnline ? '叫号系统：实时 WebSocket 连通' : (queueStore.isDegraded ? '叫号系统：降级 3秒轮询' : '叫号系统：连接中')"
+          :content="queueStore.isOnline ? '排队叫号系统：全双工 WebSocket 实时推送已连接' : (queueStore.isDegraded ? '排队叫号系统：网络降级中，每 3 秒自动轮询同步' : '叫号系统：正在尝试建立连接')"
           placement="bottom"
         >
           <div class="status-indicator-box">
@@ -41,10 +60,11 @@
         </el-tooltip>
       </div>
 
-      <!-- 角色标签 -->
-      <el-tag :type="roleTagType" size="small" effect="light" class="role-tag">
-        {{ roleName }}
-      </el-tag>
+      <!-- 角色身份胶囊 -->
+      <div class="role-badge" :class="currentRole">
+        <span>{{ roleEmoji }}</span>
+        <span>{{ roleName }}</span>
+      </div>
 
       <!-- 用户下拉菜单 -->
       <el-dropdown trigger="click" @command="handleCommand">
@@ -58,14 +78,11 @@
 
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="profile">
-              <el-icon><User /></el-icon>个人档案
-            </el-dropdown-item>
-            <el-dropdown-item command="screen" divided>
-              <el-icon><Monitor /></el-icon>候诊大屏
+            <el-dropdown-item command="screen">
+              <el-icon><Monitor /></el-icon>打开候诊叫号大屏
             </el-dropdown-item>
             <el-dropdown-item command="logout" divided class="text-danger">
-              <el-icon><SwitchButton /></el-icon>退出登录
+              <el-icon><SwitchButton /></el-icon>退出当前登录
             </el-dropdown-item>
           </el-dropdown-menu>
         </template>
@@ -75,11 +92,11 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
 import { useQueueStore } from '@/store/modules/queue'
-import { Fold, Expand, CaretBottom, User, Monitor, SwitchButton } from '@element-plus/icons-vue'
+import { Fold, Expand, CaretBottom, Monitor, SwitchButton, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 defineProps({
@@ -96,41 +113,63 @@ const router = useRouter()
 const userStore = useUserStore()
 const queueStore = useQueueStore()
 
+const quickSearchKeyword = ref('')
 const defaultAvatar = 'https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png'
 
 const currentTitle = computed(() => route.meta?.title || '')
+const currentRole = computed(() => (userStore.role || '').toLowerCase())
 
 const roleName = computed(() => {
-  const role = (userStore.role || '').toLowerCase()
-  if (role === 'admin') return '院长 / 管理员'
-  if (role === 'doctor') return '门诊兽医'
-  if (role === 'nurse') return '前台 / 护士'
-  return '医护人员'
+  switch (currentRole.value) {
+    case 'nurse': return '前台护士'
+    case 'doctor': return '门诊兽医'
+    case 'admin': return '院长管理'
+    default: return '医护人员'
+  }
 })
 
-const roleTagType = computed(() => {
-  const role = (userStore.role || '').toLowerCase()
-  if (role === 'admin') return 'danger'
-  if (role === 'doctor') return 'primary'
-  if (role === 'nurse') return 'success'
-  return 'info'
+const roleEmoji = computed(() => {
+  switch (currentRole.value) {
+    case 'nurse': return '👩‍⚕️'
+    case 'doctor': return '👨‍⚕️'
+    case 'admin': return '🏥'
+    default: return '🐾'
+  }
 })
+
+const currentClinicRoomText = computed(() => {
+  switch (currentRole.value) {
+    case 'doctor': return '1号内科诊室 · 接诊中'
+    case 'nurse': return '分诊服务台 · 运行正常'
+    case 'admin': return '医院运营中台 · 全局监控'
+    default: return '小萌兽门诊 · 运行正常'
+  }
+})
+
+const handleGlobalSearch = () => {
+  if (!quickSearchKeyword.value.trim()) return
+  router.push({
+    path: '/customers',
+    query: { keyword: quickSearchKeyword.value.trim() }
+  })
+}
 
 const handleCommand = (command) => {
-  if (command === 'logout') {
-    ElMessageBox.confirm('确定要退出当前工作台吗？', '提示', {
-      confirmButtonText: '确定退出',
-      cancelButtonText: '取消',
-      type: 'warning'
-    }).then(async () => {
-      await userStore.logout()
-      ElMessage.success('已安全退出')
-      router.push('/login')
-    }).catch(() => {})
-  } else if (command === 'screen') {
-    window.open('/screen', '_blank')
-  } else if (command === 'profile') {
-    ElMessage.info(`当前工号：${userStore.userInfo?.id || '001'} | 职位：${roleName.value}`)
+  switch (command) {
+    case 'screen':
+      window.open('/screen', '_blank')
+      break
+    case 'logout':
+      ElMessageBox.confirm('确定要退出当前医护登录状态吗？', '安全登出提示', {
+        confirmButtonText: '退出登录',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }).then(async () => {
+        await userStore.logout()
+        ElMessage.success('已安全退出')
+        router.push('/login')
+      }).catch(() => {})
+      break
   }
 }
 </script>
@@ -138,13 +177,13 @@ const handleCommand = (command) => {
 <style scoped lang="scss">
 .navbar-container {
   height: 56px;
-  background-color: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background-color: #FFFFFF;
+  border-bottom: 1px solid #E2E8F0;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 20px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+  padding: 0 18px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
 .navbar-left {
@@ -153,66 +192,120 @@ const handleCommand = (command) => {
   gap: 16px;
 
   .collapse-btn {
-    cursor: pointer;
     display: flex;
     align-items: center;
-    color: #475569;
-    padding: 6px;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
     border-radius: 6px;
+    cursor: pointer;
+    color: #475569;
+    transition: background-color 0.2s;
 
     &:hover {
-      background-color: #f1f5f9;
-      color: #0f172a;
+      background-color: #F1F5F9;
+      color: #0D9488;
     }
+  }
+
+  .custom-breadcrumb {
+    font-size: 13.5px;
+  }
+
+  .clinic-status-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #F0FDFA;
+    border: 1px solid #CCFBF1;
+    color: #0D9488;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 600;
   }
 }
 
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
 
-  .ws-badge {
-    .status-indicator-box {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      padding: 4px 10px;
-      background-color: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 14px;
-      cursor: pointer;
+  .global-search-box {
+    width: 240px;
 
-      .status-pulse {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
+    :deep(.el-input__wrapper) {
+      border-radius: 20px;
+      background-color: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      box-shadow: none;
 
-        &.online {
-          background-color: #10b981;
-          box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
-        }
-
-        &.degraded {
-          background-color: #f59e0b;
-          box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
-        }
-
-        &.offline {
-          background-color: #ef4444;
-        }
-      }
-
-      .status-label {
-        color: #475569;
-        font-weight: 500;
+      &.is-focus {
+        border-color: #0D9488;
+        background-color: #FFFFFF;
       }
     }
   }
 
-  .role-tag {
+  .status-indicator-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #475569;
+
+    .status-pulse {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+
+      &.online {
+        background-color: #10B981;
+        box-shadow: 0 0 6px #10B981;
+      }
+
+      &.degraded {
+        background-color: #F59E0B;
+        box-shadow: 0 0 6px #F59E0B;
+      }
+
+      &.offline {
+        background-color: #EF4444;
+      }
+    }
+  }
+
+  .role-badge {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
     font-weight: 600;
+
+    &.nurse {
+      background-color: #ECFDF5;
+      color: #059669;
+      border: 1px solid #A7F3D0;
+    }
+
+    &.doctor {
+      background-color: #F0FDFA;
+      color: #0D9488;
+      border: 1px solid #99F6E4;
+    }
+
+    &.admin {
+      background-color: #EFF6FF;
+      color: #2563EB;
+      border: 1px solid #BFDBFE;
+    }
   }
 
   .user-profile {
@@ -222,26 +315,24 @@ const handleCommand = (command) => {
     cursor: pointer;
     padding: 4px 8px;
     border-radius: 6px;
+    transition: background-color 0.2s;
 
     &:hover {
-      background-color: #f8fafc;
+      background-color: #F1F5F9;
     }
 
     .user-avatar {
-      background-color: #2563eb;
-      color: #ffffff;
+      background-color: #0D9488;
+      color: #FFFFFF;
       font-weight: 600;
+      font-size: 14px;
     }
 
     .user-name {
-      font-size: 14px;
-      font-weight: 500;
-      color: #1e293b;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #0F172A;
     }
   }
-}
-
-.text-danger {
-  color: #ef4444;
 }
 </style>

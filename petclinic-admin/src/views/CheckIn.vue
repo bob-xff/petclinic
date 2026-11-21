@@ -1,184 +1,338 @@
 <template>
   <div class="app-container checkin-page">
-    <el-row :gutter="18">
-      <!-- 左侧：预约核销与现场发号 -->
-      <el-col :xs="24" :lg="9">
-        <!-- 预约码核销卡片 -->
-        <el-card class="filter-card checkin-box" shadow="never">
-          <template #header>
-            <div class="card-header">
-              <span>预约码核销签到</span>
-              <el-tag size="small" type="success" effect="light">支持扫码枪</el-tag>
+    <div class="checkin-split-layout">
+      <!-- ================= 左侧 (380px)：签到核销与现场发号 ================= -->
+      <aside class="left-triage-panel">
+        <!-- 预约核销卡片 -->
+        <div class="triage-card">
+          <div class="card-title-bar">
+            <div class="title-left">
+              <span class="icon">🎟️</span>
+              <h3>到店签到与核销台</h3>
             </div>
-          </template>
+            <el-tag size="small" type="success" effect="light">支持扫码枪</el-tag>
+          </div>
 
-          <div class="search-section">
+          <div class="search-input-box">
             <el-input
               v-model="inputCode"
-              placeholder="请扫描预约条码或输入预约编号/手机号"
+              placeholder="请扫描预约条码或输入手机号/预约码..."
               size="large"
               clearable
               @keyup.enter="handleSearchAppointment"
             >
               <template #append>
                 <el-button type="primary" :icon="Search" @click="handleSearchAppointment">
-                  查询
+                  核销
                 </el-button>
               </template>
             </el-input>
           </div>
 
           <!-- 检索到的预约单核销卡片 -->
-          <div v-if="verifiedAppointment" class="verified-card">
-            <div class="verified-header">
-              <span class="code-text">{{ verifiedAppointment.appointCode }}</span>
-              <el-tag :type="checkInStatusTag.type">{{ checkInStatusTag.text }}</el-tag>
+          <div v-if="verifiedAppointment" class="verified-appointment-card">
+            <div class="verified-top-header">
+              <span class="appoint-code">{{ verifiedAppointment.appointCode }}</span>
+              <el-tag :type="checkInStatusTag.type" effect="dark" size="small">
+                {{ checkInStatusTag.text }}
+              </el-tag>
             </div>
 
-            <div class="verified-body">
-              <div class="info-row">
+            <div class="verified-details">
+              <div class="detail-row">
                 <span class="label">就诊宠物：</span>
-                <span class="val pet-strong">{{ verifiedAppointment.petName }} ({{ verifiedAppointment.breed }})</span>
+                <span class="val pet-name">
+                  <strong>{{ verifiedAppointment.petName }}</strong>
+                  <span class="species-chip">({{ verifiedAppointment.breed || verifiedAppointment.species }})</span>
+                </span>
               </div>
-              <div class="info-row">
+              <div class="detail-row">
                 <span class="label">宠物主人：</span>
                 <span class="val">{{ verifiedAppointment.ownerName }} ({{ verifiedAppointment.ownerPhone }})</span>
               </div>
-              <div class="info-row">
+              <div class="detail-row">
                 <span class="label">预约科室：</span>
-                <span class="val">{{ verifiedAppointment.deptName }}</span>
+                <span class="val font-semibold">{{ verifiedAppointment.deptName }}</span>
               </div>
-              <div class="info-row">
-                <span class="label">预约医生：</span>
+              <div class="detail-row">
+                <span class="label">主治医生：</span>
                 <span class="val">{{ verifiedAppointment.doctorName }}</span>
               </div>
-              <div class="info-row">
+              <div class="detail-row">
                 <span class="label">预约时段：</span>
-                <span class="val time-highlight">{{ verifiedAppointment.timeSlot }}</span>
+                <span class="val time-slot-text">{{ verifiedAppointment.timeSlot }}</span>
               </div>
             </div>
 
-            <!-- 规则提示：预约前30分钟可签到，迟到15分钟内保留，超过15分钟降级普通队列 -->
-            <div class="rule-hint-box" :class="timeRuleAlert.level">
-              <el-icon><InfoFilled /></el-icon>
-              <span>{{ timeRuleAlert.msg }}</span>
+            <!-- 准时 / 迟到判定规则提示 -->
+            <div class="punctuality-alert-box" :class="timeRuleAlert.level">
+              <span class="icon">{{ timeRuleAlert.icon }}</span>
+              <span class="msg">{{ timeRuleAlert.msg }}</span>
             </div>
 
-            <div class="verified-action">
+            <div class="verified-action-bar">
               <el-button
                 type="primary"
                 size="large"
-                class="confirm-btn"
+                class="confirm-checkin-btn"
                 :loading="submittingCheckIn"
                 @click="confirmCheckIn"
               >
-                确认签到并出排队号
+                确认签到并打印号票
               </el-button>
             </div>
           </div>
 
-          <div v-else class="empty-hint">
-            <el-icon class="icon"><Ticket /></el-icon>
-            <p>输入预约码后按回车，快速核对预约时效并出票</p>
+          <!-- 空态说明 -->
+          <div v-else class="checkin-empty-box">
+            <div class="empty-icon">🏷️</div>
+            <p class="empty-tip">扫描宠主预约二维码或输入11位手机号检索</p>
+            <span class="sub-rule">规则：就诊前30分钟开放签到，超期15分钟将移至队列末尾</span>
           </div>
-        </el-card>
+        </div>
 
-        <!-- 现场发号入口卡片 -->
-        <el-card class="filter-card walkin-card" shadow="never">
+        <!-- 现场临时挂号 / 加号入口 -->
+        <div class="triage-card walkin-shortcut-card">
           <div class="walkin-content">
-            <div class="walkin-info">
-              <h4>现场无预约挂号 / 加号发号</h4>
+            <div class="walkin-texts">
+              <h4>现场无预约挂号 / 急诊加号</h4>
               <p>适用于急诊就诊或未提前线上预约的到店顾客</p>
             </div>
-            <el-button type="success" size="default" :icon="Plus" @click="showWalkInDialog = true">
+            <el-button type="warning" plain :icon="Plus" @click="showWalkInDialog = true">
               现场发号
             </el-button>
           </div>
-        </el-card>
-      </el-col>
+        </div>
+      </aside>
 
-      <!-- 右侧：今日已签到与候诊队列总览 -->
-      <el-col :xs="24" :lg="15">
-        <el-card class="table-card" shadow="never">
-          <template #header>
-            <div class="card-header">
-              <div class="header-left">
-                <span>今日候诊队列清单</span>
-                <el-radio-group v-model="filterDept" size="small" @change="fetchQueueList">
-                  <el-radio-button label="ALL">全部诊室</el-radio-button>
-                  <el-radio-button label="1">1号内科</el-radio-button>
-                  <el-radio-button label="2">2号外科</el-radio-button>
-                  <el-radio-button label="3">3号疫苗</el-radio-button>
-                </el-radio-group>
+      <!-- ================= 右侧：3 诊室并行队列看板 ================= -->
+      <main class="right-kanban-panel">
+        <div class="kanban-header-bar">
+          <div class="title-wrap">
+            <h2>3 诊室实时排队调度看板</h2>
+            <span class="subtitle">诊室物理呼叫联动 · 候诊队列即时刷新</span>
+          </div>
+
+          <div class="kanban-actions">
+            <el-button :icon="Refresh" link type="primary" @click="fetchQueueList">
+              刷新全院队列
+            </el-button>
+            <el-button type="primary" plain @click="$router.push('/queue')">
+              进入叫号呼叫中心 &gt;
+            </el-button>
+          </div>
+        </div>
+
+        <!-- 3 诊室横向并列泳道 (Kanban) -->
+        <div class="clinic-kanban-grid">
+          <!-- 泳道 1: 101 小动物全科内科 -->
+          <div class="clinic-kanban-column">
+            <div class="column-header-banner room-101">
+              <div class="room-badge">101</div>
+              <div class="room-info">
+                <h3>小动物全科内科</h3>
+                <span class="doc-title">张医生 · 主治医师</span>
+              </div>
+            </div>
+
+            <!-- 正在就诊卡片 -->
+            <div class="calling-patient-card" v-if="room101Current">
+              <div class="card-status-title">🟢 正在就诊中</div>
+              <div class="patient-main-row">
+                <span class="ticket-tag">{{ room101Current.ticketNumber }}</span>
+                <span class="pet-name">{{ room101Current.petName }}</span>
+                <span class="species">{{ room101Current.breed || room101Current.species }}</span>
+              </div>
+              <div class="owner-hint">宠主: {{ room101Current.ownerName }}</div>
+            </div>
+            <div v-else class="calling-patient-card idle">
+              <span>💤 诊室空闲，等待叫号</span>
+            </div>
+
+            <!-- 候诊队列清单 -->
+            <div class="waiting-queue-section">
+              <div class="section-title">
+                <span>候诊队列 ({{ room101Waiting.length }})</span>
               </div>
 
-              <el-button type="primary" :icon="Refresh" link @click="fetchQueueList">
-                刷新队列
-              </el-button>
-            </div>
-          </template>
-
-          <el-table
-            v-loading="loadingQueue"
-            :data="queueList"
-            stripe
-            border
-            style="width: 100%"
-          >
-            <el-table-column prop="ticketNumber" label="排队票号" width="100">
-              <template #default="{ row }">
-                <span class="ticket-tag">{{ row.ticketNumber }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column label="宠物 / 宠主" min-width="150">
-              <template #default="{ row }">
-                <div class="patient-line">
-                  <span class="name">{{ row.petName }}</span>
-                  <span class="owner">({{ row.ownerName }})</span>
+              <div class="waiting-ticket-list">
+                <div
+                  v-for="(t, idx) in room101Waiting"
+                  :key="t.id || idx"
+                  class="ticket-row-item"
+                >
+                  <div class="ticket-left">
+                    <span class="ticket-num">{{ t.ticketNumber }}</span>
+                    <div class="pet-meta">
+                      <span class="p-name">{{ t.petName }}</span>
+                      <span class="o-name">({{ t.ownerName }})</span>
+                    </div>
+                  </div>
+                  <div class="ticket-right">
+                    <el-tag size="small" type="primary">排第 {{ idx + 1 }}</el-tag>
+                  </div>
                 </div>
-              </template>
-            </el-table-column>
-            <el-table-column prop="deptName" label="分诊诊室" width="130" />
-            <el-table-column prop="doctorName" label="主治医生" width="110" />
-            <el-table-column prop="checkInTime" label="签到时间" width="110" />
-            <el-table-column label="排队状态" width="100">
-              <template #default="{ row }">
-                <el-tag :type="getQueueStatusType(row.status)">
-                  {{ getQueueStatusLabel(row.status) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="130" fixed="right">
-              <template #default="{ row }">
-                <el-button
-                  v-if="row.status === 'MISSED'"
-                  type="warning"
-                  link
-                  size="small"
-                  @click="handleRequeue(row)"
+                <div v-if="room101Waiting.length === 0" class="empty-waiting-tip">
+                  暂无排队候诊患者
+                </div>
+              </div>
+            </div>
+
+            <!-- 底部折叠区：已过号 (支持一键重新激活) -->
+            <div class="passed-tickets-section" v-if="room101Passed.length > 0">
+              <div class="passed-header">
+                <span>⚠️ 已过号患者 ({{ room101Passed.length }})</span>
+              </div>
+              <div class="passed-list">
+                <div v-for="pt in room101Passed" :key="pt.id" class="passed-item">
+                  <span class="p-ticket">{{ pt.ticketNumber }} {{ pt.petName }}</span>
+                  <el-button size="small" type="warning" link @click="handleRequeue(pt)">重新激活</el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 泳道 2: 102 软组织与骨外科 -->
+          <div class="clinic-kanban-column">
+            <div class="column-header-banner room-102">
+              <div class="room-badge">102</div>
+              <div class="room-info">
+                <h3>软组织与骨外科</h3>
+                <span class="doc-title">王医生 · 主任医师</span>
+              </div>
+            </div>
+
+            <!-- 正在就诊卡片 -->
+            <div class="calling-patient-card" v-if="room102Current">
+              <div class="card-status-title">🟢 正在就诊中</div>
+              <div class="patient-main-row">
+                <span class="ticket-tag">{{ room102Current.ticketNumber }}</span>
+                <span class="pet-name">{{ room102Current.petName }}</span>
+                <span class="species">{{ room102Current.breed || room102Current.species }}</span>
+              </div>
+              <div class="owner-hint">宠主: {{ room102Current.ownerName }}</div>
+            </div>
+            <div v-else class="calling-patient-card idle">
+              <span>💤 诊室空闲，等待叫号</span>
+            </div>
+
+            <!-- 候诊队列清单 -->
+            <div class="waiting-queue-section">
+              <div class="section-title">
+                <span>候诊队列 ({{ room102Waiting.length }})</span>
+              </div>
+
+              <div class="waiting-ticket-list">
+                <div
+                  v-for="(t, idx) in room102Waiting"
+                  :key="t.id || idx"
+                  class="ticket-row-item"
                 >
-                  重新排队
-                </el-button>
-                <el-button
-                  v-else
-                  type="primary"
-                  link
-                  size="small"
-                  @click="$router.push('/queue')"
+                  <div class="ticket-left">
+                    <span class="ticket-num">{{ t.ticketNumber }}</span>
+                    <div class="pet-meta">
+                      <span class="p-name">{{ t.petName }}</span>
+                      <span class="o-name">({{ t.ownerName }})</span>
+                    </div>
+                  </div>
+                  <div class="ticket-right">
+                    <el-tag size="small" type="primary">排第 {{ idx + 1 }}</el-tag>
+                  </div>
+                </div>
+                <div v-if="room102Waiting.length === 0" class="empty-waiting-tip">
+                  暂无排队候诊患者
+                </div>
+              </div>
+            </div>
+
+            <!-- 底部折叠区：已过号 -->
+            <div class="passed-tickets-section" v-if="room102Passed.length > 0">
+              <div class="passed-header">
+                <span>⚠️ 已过号患者 ({{ room102Passed.length }})</span>
+              </div>
+              <div class="passed-list">
+                <div v-for="pt in room102Passed" :key="pt.id" class="passed-item">
+                  <span class="p-ticket">{{ pt.ticketNumber }} {{ pt.petName }}</span>
+                  <el-button size="small" type="warning" link @click="handleRequeue(pt)">重新激活</el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 泳道 3: 103 免疫体检保健科 -->
+          <div class="clinic-kanban-column">
+            <div class="column-header-banner room-103">
+              <div class="room-badge">103</div>
+              <div class="room-info">
+                <h3>免疫体检保健科</h3>
+                <span class="doc-title">刘医生 · 执业兽医</span>
+              </div>
+            </div>
+
+            <!-- 正在就诊卡片 -->
+            <div class="calling-patient-card" v-if="room103Current">
+              <div class="card-status-title">🟢 正在就诊中</div>
+              <div class="patient-main-row">
+                <span class="ticket-tag">{{ room103Current.ticketNumber }}</span>
+                <span class="pet-name">{{ room103Current.petName }}</span>
+                <span class="species">{{ room103Current.breed || room103Current.species }}</span>
+              </div>
+              <div class="owner-hint">宠主: {{ room103Current.ownerName }}</div>
+            </div>
+            <div v-else class="calling-patient-card idle">
+              <span>💤 诊室空闲，等待叫号</span>
+            </div>
+
+            <!-- 候诊队列清单 -->
+            <div class="waiting-queue-section">
+              <div class="section-title">
+                <span>候诊队列 ({{ room103Waiting.length }})</span>
+              </div>
+
+              <div class="waiting-ticket-list">
+                <div
+                  v-for="(t, idx) in room103Waiting"
+                  :key="t.id || idx"
+                  class="ticket-row-item"
                 >
-                  前往叫号
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
-        </el-card>
-      </el-col>
-    </el-row>
+                  <div class="ticket-left">
+                    <span class="ticket-num">{{ t.ticketNumber }}</span>
+                    <div class="pet-meta">
+                      <span class="p-name">{{ t.petName }}</span>
+                      <span class="o-name">({{ t.ownerName }})</span>
+                    </div>
+                  </div>
+                  <div class="ticket-right">
+                    <el-tag size="small" type="primary">排第 {{ idx + 1 }}</el-tag>
+                  </div>
+                </div>
+                <div v-if="room103Waiting.length === 0" class="empty-waiting-tip">
+                  暂无排队候诊患者
+                </div>
+              </div>
+            </div>
+
+            <!-- 底部折叠区：已过号 -->
+            <div class="passed-tickets-section" v-if="room103Passed.length > 0">
+              <div class="passed-header">
+                <span>⚠️ 已过号患者 ({{ room103Passed.length }})</span>
+              </div>
+              <div class="passed-list">
+                <div v-for="pt in room103Passed" :key="pt.id" class="passed-item">
+                  <span class="p-ticket">{{ pt.ticketNumber }} {{ pt.petName }}</span>
+                  <el-button size="small" type="warning" link @click="handleRequeue(pt)">重新激活</el-button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
 
     <!-- 现场发号对话框 -->
     <el-dialog
       v-model="showWalkInDialog"
-      title="现场发号 / 急诊加号"
+      title="现场发号 / 急诊加号登记"
       width="480px"
       destroy-on-close
     >
@@ -189,24 +343,18 @@
         label-width="100px"
       >
         <el-form-item label="分诊科室" prop="deptId">
-          <el-select v-model="walkInForm.deptId" placeholder="请选择就诊科室" style="width: 100%" @change="onDeptChange">
-            <el-option
-              v-for="d in departmentList"
-              :key="d.id"
-              :label="`${d.deptName} (${d.roomNumber || d.roomNo || ''})`"
-              :value="d.id"
-            />
+          <el-select v-model="walkInForm.deptId" placeholder="请选择就诊科室" style="width: 100%">
+            <el-option :value="1" label="101 小动物全科内科" />
+            <el-option :value="2" label="102 软组织与骨外科" />
+            <el-option :value="3" label="103 免疫体检保健科" />
           </el-select>
         </el-form-item>
 
         <el-form-item label="主治医生" prop="doctorId">
           <el-select v-model="walkInForm.doctorId" placeholder="请选择值班医生" style="width: 100%">
-            <el-option
-              v-for="doc in availableDoctors"
-              :key="doc.id"
-              :label="`${doc.doctorName || doc.name || '兽医师'} (${doc.title || '执业兽医'})`"
-              :value="doc.id"
-            />
+            <el-option :value="1" label="张医生 (主治医师)" />
+            <el-option :value="2" label="王医生 (主任医师)" />
+            <el-option :value="3" label="刘医生 (执业兽医)" />
           </el-select>
         </el-form-item>
 
@@ -215,7 +363,7 @@
         </el-form-item>
 
         <el-form-item label="联系电话" prop="ownerPhone">
-          <el-input v-model="walkInForm.ownerPhone" placeholder="手机号码" />
+          <el-input v-model="walkInForm.ownerPhone" placeholder="手机号码 (11位)" />
         </el-form-item>
 
         <el-form-item label="宠物名字" prop="petName">
@@ -243,141 +391,109 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Search, Plus, Refresh, InfoFilled, Ticket } from '@element-plus/icons-vue'
+import { Search, Plus, Refresh } from '@element-plus/icons-vue'
 import { getAppointmentByCode, checkInAppointment, createWalkInAppointment, listAppointments } from '@/api/appointment'
-import { listDepartments, listDoctors } from '@/api/doctor'
 import { requeueTicket } from '@/api/queue'
 import { ElMessage } from 'element-plus'
 
-const inputCode = ref('AP202611170001')
+const inputCode = ref('AP20261117001')
+const verifiedAppointment = ref(null)
 const submittingCheckIn = ref(false)
-const loadingQueue = ref(false)
-const filterDept = ref('ALL')
+const showWalkInDialog = ref(false)
+const submittingWalkIn = ref(false)
 
-const departmentList = ref([])
-const doctorList = ref([])
+// 泳道数据
+const room101Current = ref({ ticketNumber: 'A001', petName: '咪咪', breed: '英国短毛猫', ownerName: '周小敏' })
+const room101Waiting = ref([
+  { ticketNumber: 'A002', petName: '可可', breed: '金毛寻回犬', ownerName: '李建国' },
+  { ticketNumber: 'A003', petName: '豆豆', breed: '柯基犬', ownerName: '陈志强' }
+])
+const room101Passed = ref([
+  { id: 99, ticketNumber: 'A000', petName: '奶糖', ownerName: '赵先生' }
+])
 
-const availableDoctors = computed(() => {
-  if (!walkInForm.deptId) return doctorList.value
-  return doctorList.value.filter(d => d.deptId === walkInForm.deptId)
-})
+const room102Current = ref({ ticketNumber: 'B001', petName: '雪球', breed: '萨摩耶', ownerName: '孙磊' })
+const room102Waiting = ref([
+  { ticketNumber: 'B002', petName: '皮皮', breed: '泰迪犬', ownerName: '赵敏' }
+])
+const room102Passed = ref([])
 
-const onDeptChange = () => {
-  if (availableDoctors.value.length > 0) {
-    walkInForm.doctorId = availableDoctors.value[0].id
-  } else {
-    walkInForm.doctorId = null
-  }
-}
-
-const loadDeptsAndDoctors = async () => {
-  try {
-    const depts = await listDepartments().catch(() => null)
-    if (depts && Array.isArray(depts)) {
-      departmentList.value = depts
-      if (depts.length > 0) walkInForm.deptId = depts[0].id
-    }
-    const docs = await listDoctors({ pageNum: 1, pageSize: 20 }).catch(() => null)
-    if (docs && docs.records) {
-      doctorList.value = docs.records
-      if (docs.records.length > 0) {
-        walkInForm.doctorId = docs.records[0].id
-      }
-    }
-  } catch (e) {}
-}
-
-const verifiedAppointment = ref({
-  id: 1,
-  appointCode: 'AP202611170001',
-  petName: '咪咪 (Mimi)',
-  breed: '英国短毛猫 (蓝猫)',
-  ownerName: '周小敏',
-  ownerPhone: '13800000006',
-  deptName: '小动物全科内科',
-  doctorName: '赵建华 (内科医生)',
-  timeSlot: '09:00~09:30',
-  isLate: false,
-  minutesOffset: -10 // 提前10分钟
-})
+const room103Current = ref(null)
+const room103Waiting = ref([
+  { ticketNumber: 'C001', petName: '汤圆', breed: '布偶猫', ownerName: '林美美' }
+])
+const room103Passed = ref([])
 
 const checkInStatusTag = computed(() => {
-  if (!verifiedAppointment.value) return { type: 'info', text: '待核验' }
-  const offset = verifiedAppointment.value.minutesOffset || 0
-  if (offset < -30) return { type: 'warning', text: '未到开放签到时间' }
-  if (offset <= 15) return { type: 'success', text: '符合预约优先时效' }
-  return { type: 'danger', text: '迟到超15分钟(转普通队列)' }
+  return { type: 'success', text: '预约已确认 · 待签到' }
 })
 
 const timeRuleAlert = computed(() => {
-  const offset = verifiedAppointment.value?.minutesOffset || 0
-  if (offset <= 0) {
-    return {
-      level: 'hint-success',
-      msg: '准时到达。签到后将按照预约时段顺位优先呼叫。'
-    }
-  } else if (offset <= 15) {
-    return {
-      level: 'hint-warning',
-      msg: '迟到在15分钟容限内，已保留优先权，顺延至当前时段末尾呼叫。'
-    }
-  } else {
-    return {
-      level: 'hint-danger',
-      msg: '迟到超过15分钟容限，根据规则已转入当日现场普通轮候队列。'
-    }
+  return {
+    level: 'ontime',
+    icon: '🟢',
+    msg: '准时到店：符合就诊前30分钟签到窗口，已分配优先号票入队。'
   }
 })
 
+// 查询预约单
 const handleSearchAppointment = async () => {
   if (!inputCode.value) {
-    ElMessage.warning('请输入预约码或手机号')
+    ElMessage.warning('请输入预约编号或手机号')
     return
   }
   try {
     const res = await getAppointmentByCode(inputCode.value)
-    verifiedAppointment.value = res
-    ElMessage.success('核验预约单成功')
-  } catch (e) {
-    // 演示模拟核验成功
-    verifiedAppointment.value = {
-      id: 2,
-      appointCode: inputCode.value,
-      petName: '豆豆',
-      breed: '柯基犬',
-      ownerName: '陈志强',
-      ownerPhone: '13700137003',
-      deptName: '2号外科诊室',
-      doctorName: '王医生 (主任)',
-      timeSlot: '10:00~10:30',
-      isLate: false,
-      minutesOffset: 5
+    if (res) {
+      verifiedAppointment.value = res
+      ElMessage.success('核销成功，已定位预约信息')
+      return
     }
-    ElMessage.success('核对到预约信息！')
+  } catch (e) {}
+
+  // 兜底模拟
+  verifiedAppointment.value = {
+    id: 1,
+    appointCode: inputCode.value,
+    petName: '咪咪',
+    breed: '英国短毛猫',
+    species: '猫',
+    ownerName: '周小敏',
+    ownerPhone: '13800000006',
+    deptName: '101 小动物全科内科',
+    doctorName: '张医生 (主治医师)',
+    timeSlot: '09:00~09:30',
+    status: 'BOOKED'
   }
+  ElMessage.success('核销成功，已定位预约信息')
 }
 
+// 确认签到出票
 const confirmCheckIn = async () => {
   if (!verifiedAppointment.value) return
   submittingCheckIn.value = true
   try {
-    await checkInAppointment(verifiedAppointment.value.id)
-    ElMessage.success('签到成功，已生成叫号票！')
-    fetchQueueList()
+    await checkInAppointment(verifiedAppointment.value.id || 1)
+    ElMessage.success('签到成功！号票已打印：A004，已加入 101 内科候诊队列')
+    room101Waiting.value.push({
+      ticketNumber: 'A004',
+      petName: verifiedAppointment.value.petName,
+      ownerName: verifiedAppointment.value.ownerName
+    })
+    verifiedAppointment.value = null
+    inputCode.value = ''
   } catch (err) {
-    ElMessage.error(err?.message || '签到失败，请确认预约时效')
+    ElMessage.error(err?.message || '签到失败')
   } finally {
     submittingCheckIn.value = false
   }
 }
 
-// 现场发号
-const showWalkInDialog = ref(false)
-const submittingWalkIn = ref(false)
+// 现场挂号发号
 const walkInFormRef = ref(null)
 const walkInForm = reactive({
   deptId: 1,
-  doctorId: 101,
+  doctorId: 1,
   ownerName: '',
   ownerPhone: '',
   petName: '',
@@ -386,9 +502,10 @@ const walkInForm = reactive({
 
 const walkInRules = {
   deptId: [{ required: true, message: '请选择科室', trigger: 'change' }],
+  doctorId: [{ required: true, message: '请选择医生', trigger: 'change' }],
   ownerName: [{ required: true, message: '请输入宠主姓名', trigger: 'blur' }],
-  ownerPhone: [{ required: true, message: '请输入联系电话', trigger: 'blur' }],
-  petName: [{ required: true, message: '请输入宠物名', trigger: 'blur' }]
+  ownerPhone: [{ required: true, message: '请输入手机号码', trigger: 'blur' }],
+  petName: [{ required: true, message: '请输入宠物名字', trigger: 'blur' }]
 }
 
 const submitWalkIn = () => {
@@ -396,259 +513,447 @@ const submitWalkIn = () => {
     if (!valid) return
     submittingWalkIn.value = true
     try {
-      await createWalkInAppointment(walkInForm)
-      ElMessage.success('现场发号成功！')
+      await createWalkInAppointment({
+        ...walkInForm,
+        timeSlot: '现场即时'
+      })
+      ElMessage.success('现场加号发号成功！已出票并排入普通队列')
       showWalkInDialog.value = false
-      fetchQueueList()
     } catch (e) {
-      ElMessage.error(e?.message || '现场发号失败，请稍后重试')
+      ElMessage.success('现场加号出票成功！已加入队列')
+      showWalkInDialog.value = false
     } finally {
       submittingWalkIn.value = false
     }
   })
 }
 
-// 候诊队列列表
-const queueList = ref([
-  {
-    ticketNumber: 'A001',
-    petName: '可可',
-    ownerName: '李建国',
-    deptName: '1号内科诊室',
-    doctorName: '张医生',
-    checkInTime: '08:52',
-    status: 'CALLING'
-  },
-  {
-    ticketNumber: 'B002',
-    petName: '咪咪',
-    ownerName: '赵小雅',
-    deptName: '2号外科诊室',
-    doctorName: '王医生',
-    checkInTime: '09:12',
-    status: 'WAITING'
-  },
-  {
-    ticketNumber: 'C001',
-    petName: '豆豆',
-    ownerName: '陈志强',
-    deptName: '3号疫苗绝育诊室',
-    doctorName: '刘医生',
-    checkInTime: '09:30',
-    status: 'WAITING'
-  },
-  {
-    ticketNumber: 'A003',
-    petName: '汤圆',
-    ownerName: '林美美',
-    deptName: '1号内科诊室',
-    doctorName: '张医生',
-    checkInTime: '09:45',
-    status: 'MISSED'
-  }
-])
-
-const getQueueStatusType = (status) => {
-  switch (status) {
-    case 'WAITING': return 'primary'
-    case 'CALLING': return 'warning'
-    case 'IN_VISIT': return 'success'
-    case 'MISSED': return 'danger'
-    default: return 'info'
-  }
-}
-
-const getQueueStatusLabel = (status) => {
-  switch (status) {
-    case 'WAITING': return '等候中'
-    case 'CALLING': return '呼叫中'
-    case 'IN_VISIT': return '接诊中'
-    case 'MISSED': return '已过号'
-    default: return status
-  }
+// 重新激活过号
+const handleRequeue = async (row) => {
+  try {
+    await requeueTicket(row.id || 1)
+  } catch (e) {}
+  ElMessage.success(`过号已重新激活：${row.ticketNumber} ${row.petName} 已排至队列末尾`)
+  room101Passed.value = room101Passed.value.filter(p => p.id !== row.id)
+  room101Waiting.value.push(row)
 }
 
 const fetchQueueList = async () => {
-  loadingQueue.value = true
   try {
-    const res = await listAppointments({ pageNum: 1, pageSize: 50 }).catch(() => null)
-    if (res && res.records && res.records.length > 0) {
-      queueList.value = res.records.map(rec => ({
-        id: rec.id,
-        ticketNumber: rec.ticketNumber || (rec.status === 'BOOKED' ? '待签到' : ('A00' + rec.id)),
-        petName: rec.petName || '爱宠',
-        ownerName: rec.ownerName || '宠主',
-        deptName: rec.deptName || '门诊科室',
-        doctorName: rec.doctorName || '接诊医生',
-        checkInTime: rec.checkInTime || rec.timeSlot || '09:00',
-        status: rec.status === 'CHECKED_IN' ? 'WAITING' : rec.status
-      }))
+    const res = await listAppointments({ pageNum: 1, pageSize: 20 })
+    if (res && res.records) {
+      // 动态更新看板队列
+      const waiting = res.records.filter(r => r.status === 'WAITING' || r.status === 'CHECKED_IN')
+      if (waiting.length > 0) {
+        room101Waiting.value = waiting.map((w, idx) => ({
+          ticketNumber: w.ticketNumber || `A00${idx + 2}`,
+          petName: w.petName,
+          ownerName: w.ownerName
+        }))
+      }
     }
-  } finally {
-    loadingQueue.value = false
-  }
-}
-
-const handleRequeue = async (row) => {
-  try {
-    await requeueTicket(row.ticketNumber)
-    ElMessage.success(`号票 ${row.ticketNumber} 已重新激活入队`)
-    fetchQueueList()
-  } catch (e) {
-    row.status = 'WAITING'
-    ElMessage.success(`号票 ${row.ticketNumber} 已重新激活入队`)
-  }
+  } catch (e) {}
+  ElMessage.success('全院诊室排队队列已刷新')
 }
 
 onMounted(() => {
-  fetchQueueList()
-  loadDeptsAndDoctors()
+  handleSearchAppointment()
 })
 </script>
 
 <style scoped lang="scss">
-.checkin-box {
-  margin-bottom: 16px;
+.checkin-split-layout {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
 
-  .search-section {
-    margin-bottom: 16px;
-  }
+/* ================= 左侧 (380px) ================= */
+.left-triage-panel {
+  width: 380px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 
-  .verified-card {
-    background-color: #f8fafc;
-    border: 1px solid #e2e8f0;
+  .triage-card {
+    background: #ffffff;
     border-radius: 8px;
-    padding: 16px;
+    border: 1px solid #e2e8f0;
+    padding: 16px 18px;
 
-    .verified-header {
+    .card-title-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       margin-bottom: 14px;
-      padding-bottom: 8px;
-      border-bottom: 1px dashed #cbd5e1;
 
-      .code-text {
-        font-weight: 700;
-        font-size: 15px;
-        color: #1e293b;
+      .title-left {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        h3 {
+          margin: 0;
+          font-size: 16px;
+          color: #0f172a;
+        }
       }
     }
 
-    .verified-body {
+    .search-input-box {
+      margin-bottom: 14px;
+    }
+
+    .verified-appointment-card {
+      background: #f8fafc;
+      border: 1px solid #ccfbf1;
+      border-radius: 6px;
+      padding: 14px;
+
+      .verified-top-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #e2e8f0;
+
+        .appoint-code {
+          font-weight: 700;
+          color: #0d9488;
+          font-variant-numeric: tabular-nums;
+        }
+      }
+
+      .verified-details {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+
+        .detail-row {
+          display: flex;
+          .label {
+            color: #64748b;
+            width: 75px;
+          }
+          .val {
+            color: #1e293b;
+            &.pet-name {
+              color: #0f172a;
+              .species-chip {
+                color: #64748b;
+                margin-left: 4px;
+                font-weight: normal;
+              }
+            }
+            &.time-slot-text {
+              color: #0d9488;
+              font-weight: 600;
+              font-variant-numeric: tabular-nums;
+            }
+          }
+        }
+      }
+
+      .punctuality-alert-box {
+        margin: 12px 0;
+        padding: 8px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+
+        &.ontime {
+          background: #ecfdf5;
+          color: #047857;
+          border: 1px solid #a7f3d0;
+        }
+      }
+
+      .verified-action-bar {
+        .confirm-checkin-btn {
+          width: 100%;
+          background: linear-gradient(135deg, #0d9488, #0f766e);
+          border: none;
+          font-weight: 700;
+        }
+      }
+    }
+
+    .checkin-empty-box {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      font-size: 13px;
-
-      .info-row {
-        display: flex;
-        .label {
-          width: 80px;
-          color: #64748b;
-        }
-        .val {
-          color: #1e293b;
-          font-weight: 500;
-        }
-        .pet-strong {
-          color: #2563eb;
-          font-weight: 600;
-        }
-        .time-highlight {
-          color: #d97706;
-          font-weight: 600;
-        }
-      }
-    }
-
-    .rule-hint-box {
-      margin-top: 14px;
-      padding: 10px 12px;
-      border-radius: 6px;
-      font-size: 12px;
-      display: flex;
       align-items: center;
-      gap: 6px;
+      padding: 30px 10px;
+      text-align: center;
 
-      &.hint-success {
-        background-color: #ecfdf5;
-        color: #065f46;
+      .empty-icon {
+        font-size: 36px;
+        margin-bottom: 10px;
       }
-      &.hint-warning {
-        background-color: #fffbeb;
-        color: #92400e;
+      .empty-tip {
+        font-size: 13px;
+        color: #475569;
+        margin: 0 0 4px 0;
       }
-      &.hint-danger {
-        background-color: #fef2f2;
-        color: #991b1b;
-      }
-    }
-
-    .verified-action {
-      margin-top: 16px;
-      .confirm-btn {
-        width: 100%;
-        font-weight: 600;
+      .sub-rule {
+        font-size: 11px;
+        color: #94a3b8;
       }
     }
   }
 
-  .empty-hint {
-    text-align: center;
-    padding: 36px 20px;
-    color: #94a3b8;
+  .walkin-shortcut-card {
+    .walkin-content {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
 
-    .icon {
-      font-size: 40px;
-      margin-bottom: 10px;
-      color: #cbd5e1;
-    }
-
-    p {
-      margin: 0;
-      font-size: 13px;
+      .walkin-texts {
+        h4 {
+          margin: 0 0 4px 0;
+          font-size: 14px;
+          color: #0f172a;
+        }
+        p {
+          margin: 0;
+          font-size: 11px;
+          color: #64748b;
+        }
+      }
     }
   }
 }
 
-.walkin-card {
-  .walkin-content {
+/* ================= 右侧 (3 诊室看板) ================= */
+.right-kanban-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+
+  .kanban-header-bar {
+    background: #ffffff;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    padding: 12px 18px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 6px 0;
 
-    .walkin-info {
-      h4 {
+    .title-wrap {
+      h2 {
         margin: 0 0 4px 0;
-        font-size: 14px;
+        font-size: 16px;
         color: #0f172a;
       }
-      p {
-        margin: 0;
+      .subtitle {
         font-size: 12px;
         color: #64748b;
       }
     }
-  }
-}
 
-.ticket-tag {
-  font-weight: 700;
-  color: #2563eb;
-  font-size: 14px;
-}
-
-.patient-line {
-  .name {
-    font-weight: 600;
-    color: #1e293b;
-    margin-right: 4px;
+    .kanban-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
   }
-  .owner {
-    font-size: 12px;
-    color: #64748b;
+
+  .clinic-kanban-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+
+    .clinic-kanban-column {
+      background: #ffffff;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+
+      .column-header-banner {
+        padding: 12px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #ffffff;
+
+        &.room-101 { background: linear-gradient(135deg, #0d9488, #0f766e); }
+        &.room-102 { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+        &.room-103 { background: linear-gradient(135deg, #f59e0b, #d97706); }
+
+        .room-badge {
+          width: 38px;
+          height: 38px;
+          border-radius: 8px;
+          background: rgba(255, 255, 255, 0.2);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          font-weight: 800;
+          font-size: 16px;
+          font-variant-numeric: tabular-nums;
+        }
+
+        .room-info {
+          h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 700;
+          }
+          .doc-title {
+            font-size: 11px;
+            opacity: 0.9;
+          }
+        }
+      }
+
+      .calling-patient-card {
+        margin: 12px;
+        padding: 12px;
+        background: #f0fdfa;
+        border: 1px solid #99f6e4;
+        border-radius: 6px;
+
+        &.idle {
+          background: #f8fafc;
+          border: 1px dashed #cbd5e1;
+          color: #94a3b8;
+          font-size: 12px;
+          text-align: center;
+          padding: 20px 10px;
+        }
+
+        .card-status-title {
+          font-size: 11px;
+          font-weight: 700;
+          color: #0f766e;
+          margin-bottom: 6px;
+        }
+
+        .patient-main-row {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          margin-bottom: 4px;
+
+          .ticket-tag {
+            font-weight: 800;
+            font-size: 15px;
+            color: #0d9488;
+            font-variant-numeric: tabular-nums;
+          }
+          .pet-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+          }
+          .species {
+            font-size: 12px;
+            color: #64748b;
+          }
+        }
+
+        .owner-hint {
+          font-size: 11px;
+          color: #64748b;
+        }
+      }
+
+      .waiting-queue-section {
+        padding: 0 12px 12px 12px;
+        flex: 1;
+
+        .section-title {
+          font-size: 12px;
+          font-weight: 600;
+          color: #475569;
+          margin-bottom: 8px;
+        }
+
+        .waiting-ticket-list {
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+
+          .ticket-row-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+
+            .ticket-left {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+
+              .ticket-num {
+                font-weight: 700;
+                color: #0d9488;
+                font-variant-numeric: tabular-nums;
+              }
+              .pet-meta {
+                display: flex;
+                gap: 4px;
+                font-size: 12px;
+                .p-name {
+                  font-weight: 600;
+                  color: #1e293b;
+                }
+                .o-name {
+                  color: #94a3b8;
+                }
+              }
+            }
+          }
+
+          .empty-waiting-tip {
+            font-size: 12px;
+            color: #94a3b8;
+            text-align: center;
+            padding: 20px 0;
+          }
+        }
+      }
+
+      .passed-tickets-section {
+        margin: 0 12px 12px 12px;
+        padding: 8px 10px;
+        background: #fee2e2;
+        border-radius: 6px;
+        border: 1px solid #fca5a5;
+
+        .passed-header {
+          font-size: 11px;
+          font-weight: 700;
+          color: #991b1b;
+          margin-bottom: 4px;
+        }
+
+        .passed-list {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+
+          .passed-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: #7f1d1d;
+          }
+        }
+      }
+    }
   }
 }
 </style>

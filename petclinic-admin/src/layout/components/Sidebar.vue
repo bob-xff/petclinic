@@ -1,14 +1,8 @@
 <template>
   <div class="sidebar-container" :class="{ 'is-collapsed': isCollapse }">
-    <!-- 顶部品牌区域 (带活力宠爪标识) -->
+    <!-- 顶部品牌区域 -->
     <div class="sidebar-logo">
-      <div class="logo-icon-box">
-        <span class="logo-emoji">🐾</span>
-      </div>
-      <div class="logo-text-group" v-show="!isCollapse">
-        <span class="logo-title">小萌兽宠物门诊</span>
-        <span class="logo-sub">智慧门诊协同平台</span>
-      </div>
+      <BrandLogo :variant="isCollapse ? 'icon' : 'dark'" size="small" />
     </div>
 
     <!-- 侧栏导航菜单 -->
@@ -61,11 +55,49 @@
       </el-menu>
     </el-scrollbar>
 
-    <!-- 底部大屏快捷启动入口 -->
-    <div class="sidebar-footer" v-show="!isCollapse">
-      <button class="screen-btn-styled" @click="openScreen">
+    <!-- 底部区域：Linear/Notion 风格工作空间角色切换器 + 大屏入口 -->
+    <div class="sidebar-bottom-actions">
+      <!-- 角色工作空间切换胶囊 (点击向上展开浮层) -->
+      <el-popover
+        placement="top-start"
+        :width="220"
+        trigger="click"
+        popper-class="workspace-switcher-popover"
+      >
+        <template #reference>
+          <div class="workspace-capsule" :title="isCollapse ? currentWorkspace.label : ''">
+            <span class="ws-emoji">{{ currentWorkspace.emoji }}</span>
+            <div class="ws-meta" v-show="!isCollapse">
+              <span class="ws-title">{{ currentWorkspace.name }}</span>
+              <span class="ws-sub">{{ currentWorkspace.roleName }}</span>
+            </div>
+            <el-icon v-show="!isCollapse" class="switch-arrow"><ArrowUp /></el-icon>
+          </div>
+        </template>
+
+        <div class="workspace-popup-menu">
+          <div class="popup-title">切换工作空间 / 角色</div>
+          <div
+            v-for="ws in workspaces"
+            :key="ws.role"
+            class="ws-option-item"
+            :class="{ active: currentRole === ws.role }"
+            @click="switchWorkspace(ws)"
+          >
+            <span class="item-emoji">{{ ws.emoji }}</span>
+            <div class="item-info">
+              <span class="item-name">{{ ws.name }}</span>
+              <span class="item-role">{{ ws.roleName }}</span>
+            </div>
+            <span v-if="currentRole === ws.role" class="check-icon">✓</span>
+          </div>
+        </div>
+      </el-popover>
+
+      <!-- 打开候诊大屏快捷入口 -->
+      <button class="screen-btn-styled" @click="openScreen" :title="isCollapse ? '打开候诊大屏' : ''">
         <el-icon :size="16"><Monitor /></el-icon>
-        <span>打开候诊大屏</span>
+        <span v-show="!isCollapse">打开候诊大屏</span>
         <span class="live-dot" />
       </button>
     </div>
@@ -74,8 +106,9 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
+import BrandLogo from '@/components/medipaw/BrandLogo.vue'
 import {
   Odometer,
   Ticket,
@@ -89,8 +122,10 @@ import {
   OfficeBuilding,
   Box,
   ChatLineSquare,
-  Monitor
+  Monitor,
+  ArrowUp
 } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 
 defineProps({
   isCollapse: {
@@ -100,13 +135,59 @@ defineProps({
 })
 
 const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 const activeMenu = computed(() => route.path)
 
-// 当前用户角色
-const currentRole = computed(() => (userStore.role || '').toLowerCase())
+const currentRole = computed(() => (userStore.role || 'nurse').toLowerCase())
 
-// 角色对应的工作台分组标题
+const workspaces = [
+  {
+    role: 'nurse',
+    emoji: '🏥',
+    name: '前台分诊台',
+    roleName: '护士长 李婷婷',
+    label: '前台分诊台 · 李婷婷',
+    redirect: '/checkin'
+  },
+  {
+    role: 'doctor',
+    emoji: '🩺',
+    name: '1号内科诊室',
+    roleName: '主治 赵建华',
+    label: '1号内科诊室 · 赵建华',
+    redirect: '/consultation'
+  },
+  {
+    role: 'admin',
+    emoji: '📊',
+    name: '医院经营舱',
+    roleName: '院长 张宏远',
+    label: '医院经营舱 · 张宏远',
+    redirect: '/admin/dashboard'
+  }
+]
+
+const currentWorkspace = computed(() => {
+  return workspaces.find(w => w.role === currentRole.value) || workspaces[0]
+})
+
+const switchWorkspace = (ws) => {
+  userStore.role = ws.role
+  localStorage.setItem('petclinic_role', ws.role)
+  if (ws.role === 'nurse') {
+    userStore.userInfo = { id: 2, username: 'nurse01', realName: '李婷婷 (前台分诊)', role: 'nurse' }
+  } else if (ws.role === 'doctor') {
+    userStore.userInfo = { id: 3, username: 'doc_internal', realName: '赵建华 (内科医生)', role: 'doctor' }
+  } else {
+    userStore.userInfo = { id: 1, username: 'admin', realName: '张宏远 (院长)', role: 'admin' }
+  }
+  localStorage.setItem('petclinic_user', JSON.stringify(userStore.userInfo))
+
+  ElMessage.success(`工作空间已切换至：${ws.name} (${ws.roleName})`)
+  router.push(ws.redirect)
+}
+
 const roleGroupTitle = computed(() => {
   switch (currentRole.value) {
     case 'nurse': return '前台分诊护士'
@@ -116,7 +197,6 @@ const roleGroupTitle = computed(() => {
   }
 })
 
-// 所有医护工作台菜单项定义（带角色控制）
 const allClinicMenuItems = [
   { index: '/dashboard', icon: Odometer, title: '首页工作台', roles: ['nurse', 'doctor', 'admin'] },
   { index: '/checkin', icon: Ticket, title: '签到分诊台', roles: ['nurse', 'admin'] },
@@ -127,7 +207,6 @@ const allClinicMenuItems = [
   { index: '/customers', icon: User, title: '客户与宠物档案', roles: ['nurse', 'doctor', 'admin'] }
 ]
 
-// 运营管理菜单项（仅 admin）
 const allAdminMenuItems = [
   { index: '/admin/dashboard', icon: DataAnalysis, title: '院长经营看板', roles: ['admin'] },
   { index: '/admin/schedule', icon: Calendar, title: '周排班与号源', roles: ['admin'] },
@@ -136,7 +215,6 @@ const allAdminMenuItems = [
   { index: '/admin/reviews', icon: ChatLineSquare, title: '就诊评价审核', roles: ['admin'] }
 ]
 
-// 根据角色过滤可见菜单
 const clinicMenuItems = computed(() => {
   const role = currentRole.value
   if (!role) return allClinicMenuItems
@@ -171,51 +249,13 @@ const openScreen = () => {
 }
 
 .sidebar-logo {
-  height: 60px;
+  height: 58px;
   display: flex;
   align-items: center;
-  padding: 0 16px;
+  padding: 0 14px;
   background-color: #020617;
-  gap: 12px;
   border-bottom: 1px solid #1E293B;
-
-  .logo-icon-box {
-    width: 34px;
-    height: 34px;
-    background: linear-gradient(135deg, #0D9488 0%, #0F766E 100%);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    box-shadow: 0 2px 8px rgba(13, 148, 136, 0.35);
-
-    .logo-emoji {
-      font-size: 20px;
-      line-height: 1;
-    }
-  }
-
-  .logo-text-group {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-
-    .logo-title {
-      font-size: 14.5px;
-      font-weight: 700;
-      color: #FFFFFF;
-      white-space: nowrap;
-      letter-spacing: 0.3px;
-    }
-
-    .logo-sub {
-      font-size: 11px;
-      color: #0D9488;
-      font-weight: 500;
-      letter-spacing: 0.2px;
-    }
-  }
+  overflow: hidden;
 }
 
 .menu-scrollbar {
@@ -228,13 +268,13 @@ const openScreen = () => {
 
 .sidebar-menu {
   border-right: none;
-  padding: 8px 0;
+  padding: 6px 0;
 
   .custom-menu-item {
-    height: 44px;
-    line-height: 44px;
-    margin: 3px 10px;
-    border-radius: 8px;
+    height: 42px;
+    line-height: 42px;
+    margin: 2px 8px;
+    border-radius: 7px;
     transition: all 0.18s ease;
 
     .item-title {
@@ -249,19 +289,19 @@ const openScreen = () => {
     }
 
     &.is-active {
-      background: linear-gradient(90deg, #0D9488 0%, #0F766E 100%) !important;
+      background: linear-gradient(90deg, #0D7A6F 0%, #0A645B 100%) !important;
       color: #FFFFFF !important;
       font-weight: 600;
-      box-shadow: 0 2px 10px rgba(13, 148, 136, 0.3);
+      box-shadow: 0 2px 8px rgba(13, 122, 111, 0.35);
       position: relative;
 
       &::before {
         content: '';
         position: absolute;
-        left: -10px;
+        left: -8px;
         top: 6px;
         bottom: 6px;
-        width: 4px;
+        width: 3.5px;
         background-color: #2DD4BF;
         border-radius: 0 4px 4px 0;
       }
@@ -270,23 +310,69 @@ const openScreen = () => {
 }
 
 .menu-group-title {
-  padding: 14px 18px 6px 18px;
+  padding: 12px 16px 4px 16px;
   font-size: 11px;
   color: #64748B;
   font-weight: 700;
   letter-spacing: 0.8px;
-  display: flex;
-  align-items: center;
 }
 
-.sidebar-footer {
-  padding: 12px 14px;
+.sidebar-bottom-actions {
+  padding: 10px 10px 12px;
   border-top: 1px solid #1E293B;
   background-color: #020617;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  .workspace-capsule {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 10px;
+    background: #0F172A;
+    border: 1px solid #1E293B;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+
+    &:hover {
+      background: #1E293B;
+      border-color: #0D7A6F;
+    }
+
+    .ws-emoji {
+      font-size: 16px;
+    }
+
+    .ws-meta {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+
+      .ws-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #F8FAFC;
+        white-space: nowrap;
+      }
+      .ws-sub {
+        font-size: 10.5px;
+        color: #94A3B8;
+        white-space: nowrap;
+      }
+    }
+
+    .switch-arrow {
+      color: #64748B;
+      font-size: 12px;
+    }
+  }
 
   .screen-btn-styled {
     width: 100%;
-    height: 38px;
+    height: 36px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -295,7 +381,7 @@ const openScreen = () => {
     color: #2DD4BF;
     border: 1px solid rgba(45, 212, 191, 0.25);
     border-radius: 6px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -311,7 +397,75 @@ const openScreen = () => {
     &:hover {
       background-color: #1E293B;
       border-color: #2DD4BF;
-      box-shadow: 0 0 12px rgba(45, 212, 191, 0.2);
+    }
+  }
+}
+</style>
+
+<style lang="scss">
+.workspace-switcher-popover {
+  background: #0F172A !important;
+  border: 1px solid #334155 !important;
+  padding: 8px !important;
+  border-radius: 10px !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4) !important;
+
+  .workspace-popup-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    .popup-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #64748B;
+      padding: 4px 8px;
+    }
+
+    .ws-option-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s;
+
+      .item-emoji {
+        font-size: 16px;
+      }
+      .item-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        line-height: 1.2;
+
+        .item-name {
+          font-size: 13px;
+          font-weight: 600;
+          color: #F8FAFC;
+        }
+        .item-role {
+          font-size: 11px;
+          color: #94A3B8;
+        }
+      }
+
+      .check-icon {
+        color: #2DD4BF;
+        font-weight: bold;
+      }
+
+      &:hover {
+        background: #1E293B;
+      }
+
+      &.active {
+        background: #134E4A;
+        .item-name {
+          color: #5EEAD4;
+        }
+      }
     }
   }
 }

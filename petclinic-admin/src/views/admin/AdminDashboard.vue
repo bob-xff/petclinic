@@ -1,592 +1,652 @@
 <template>
-  <div class="app-container admin-dashboard-page">
+  <div class="medipaw-admin-dashboard-layout">
     <!-- 顶部时间筛选通栏 -->
-    <div class="admin-top-filter-bar">
-      <div class="filter-left">
-        <h2>🏥 院长经营分析数据看板</h2>
-        <span class="sub-desc">实时医疗质量质控 · 全院门诊营收与效能分析</span>
+    <header class="admin-top-bar mp-card">
+      <div class="bar-left">
+        <h2>📊 萌宠智医 · 院长数字化经营驾驶舱</h2>
+        <span class="sub-desc">实时医疗质量质控 · 全院门诊营收与效能分析 · 犬猫异宠客群全景</span>
       </div>
 
-      <div class="filter-right">
-        <el-radio-group v-model="timeRange" size="default" class="date-range-group">
-          <el-radio-button label="TODAY">今日</el-radio-button>
+      <div class="bar-right">
+        <el-radio-group v-model="timeRange" size="default" class="date-range-group" @change="handleRangeChange">
+          <el-radio-button label="TODAY">今日实时</el-radio-button>
           <el-radio-button label="WEEK">近7日</el-radio-button>
-          <el-radio-button label="MONTH">本月</el-radio-button>
+          <el-radio-button label="MONTH">近30日</el-radio-button>
         </el-radio-group>
         <el-button type="primary" plain :icon="Download" @click="handleExportReport">
-          导出经营报表
+          导出月度经营审计报告
         </el-button>
       </div>
-    </div>
+    </header>
 
-    <!-- 第一行 · 4 张核心 KPI 指标卡 (含迷你趋势 Sparkline) -->
-    <el-row :gutter="16" class="kpi-row">
-      <el-col :xs="12" :sm="6">
-        <el-card class="kpi-card" shadow="hover">
-          <div class="kpi-title-row">
-            <span class="label">今日门诊接诊量</span>
-            <el-tag size="small" type="success" effect="light">↑ 12.5% 较昨日</el-tag>
-          </div>
-          <div class="kpi-number-row">
-            <span class="big-number">48</span>
-            <span class="unit">例</span>
-          </div>
-          <!-- 纯 CSS/SVG 迷你 Sparkline -->
-          <div class="mini-sparkline">
-            <svg viewBox="0 0 100 24" class="sparkline-svg">
-              <path d="M0,18 Q20,12 35,16 T70,8 T100,4" fill="none" stroke="#0D9488" stroke-width="2.5" />
-            </svg>
-          </div>
-          <div class="kpi-footer-row">
-            <span>分时预约挂号占比 85.4%</span>
-          </div>
-        </el-card>
-      </el-col>
-
-      <el-col :xs="12" :sm="6">
-        <el-card class="kpi-card" shadow="hover">
-          <div class="kpi-title-row">
-            <span class="label">今日门诊总营收</span>
-            <el-tag size="small" type="success" effect="light">↑ 8.3% 较昨日</el-tag>
-          </div>
-          <div class="kpi-number-row">
-            <span class="currency">¥</span>
-            <span class="big-number">14,820.00</span>
-          </div>
-          <div class="mini-sparkline">
-            <svg viewBox="0 0 100 24" class="sparkline-svg">
-              <path d="M0,20 Q25,14 45,18 T75,6 T100,2" fill="none" stroke="#F59E0B" stroke-width="2.5" />
-            </svg>
-          </div>
-          <div class="kpi-footer-row">
-            <span>实收现金及移动支付闭环</span>
-          </div>
-        </el-card>
-      </el-col>
-
-      <el-col :xs="12" :sm="6">
-        <el-card class="kpi-card" shadow="hover">
-          <div class="kpi-title-row">
-            <span class="label">平均客单价 (ARPU)</span>
-            <el-tag size="small" type="info" effect="light">持平稳定</el-tag>
-          </div>
-          <div class="kpi-number-row">
-            <span class="currency">¥</span>
-            <span class="big-number">308.75</span>
-          </div>
-          <div class="mini-sparkline">
-            <svg viewBox="0 0 100 24" class="sparkline-svg">
-              <path d="M0,12 Q30,14 50,11 T80,12 T100,10" fill="none" stroke="#3B82F6" stroke-width="2.5" />
-            </svg>
-          </div>
-          <div class="kpi-footer-row">
-            <span>处方发药 + 检验检查驱动</span>
-          </div>
-        </el-card>
-      </el-col>
-
-      <el-col :xs="12" :sm="6">
-        <el-card class="kpi-card" shadow="hover">
-          <div class="kpi-title-row">
-            <span class="label">30日客户复诊率</span>
-            <el-tag size="small" type="success" effect="light">↑ 3.1% 达标</el-tag>
-          </div>
-          <div class="kpi-number-row">
-            <span class="big-number">64.2</span>
-            <span class="unit">%</span>
-          </div>
-          <div class="mini-sparkline">
-            <svg viewBox="0 0 100 24" class="sparkline-svg">
-              <path d="M0,16 Q20,10 40,14 T70,6 T100,2" fill="none" stroke="#10B981" stroke-width="2.5" />
-            </svg>
-          </div>
-          <div class="kpi-footer-row">
-            <span>系统自动触达随访与复查</span>
-          </div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <!-- 第二行 · 双栏图表区 (60% : 40% 比例) -->
-    <el-row :gutter="16" class="charts-row">
-      <!-- 左侧：门诊量与营收趋势图 -->
-      <el-col :xs="24" :lg="14">
-        <el-card class="chart-card" shadow="never">
-          <template #header>
-            <div class="chart-header">
-              <span>近 30 日门诊量与营收趋势</span>
-              <div class="legend-tags">
-                <span class="legend-item"><span class="dot bar"></span>接诊人次 (例)</span>
-                <span class="legend-item"><span class="dot line"></span>门诊营收 (元)</span>
-              </div>
-            </div>
-          </template>
-
-          <div class="trend-visual-box">
-            <!-- 仿真双轴柱状+折线图表 -->
-            <div class="trend-bars-container">
-              <div v-for="(day, idx) in trendData" :key="idx" class="trend-col">
-                <div class="bar-track">
-                  <div class="bar-fill" :style="{ height: day.volumePercent + '%' }">
-                    <span class="bar-tooltip">¥{{ day.revenue }}</span>
-                  </div>
-                </div>
-                <span class="day-label">{{ day.date }}</span>
-              </div>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-
-      <!-- 右侧：科室营收结构占比环形图 -->
-      <el-col :xs="24" :lg="10">
-        <el-card class="chart-card" shadow="never">
-          <template #header>
-            <div class="chart-header">
-              <span>科室营收与接诊结构占比</span>
-              <el-tag size="small" type="primary" effect="plain">全部科室</el-tag>
-            </div>
-          </template>
-
-          <div class="donut-visual-box">
-            <div class="donut-chart-mock">
-              <div class="donut-center-text">
-                <span class="total-amount">¥ 14.8k</span>
-                <span class="total-label">今日总营收</span>
-              </div>
-            </div>
-
-            <div class="donut-legend-list">
-              <div class="legend-row">
-                <span class="dept-dot internal"></span>
-                <span class="dept-name">101 小动物内科</span>
-                <span class="dept-percent">48%</span>
-                <span class="dept-amount">¥ 7,113.60</span>
-              </div>
-              <div class="legend-row">
-                <span class="dept-dot surgery"></span>
-                <span class="dept-name">102 软组织外科</span>
-                <span class="dept-percent">24%</span>
-                <span class="dept-amount">¥ 3,556.80</span>
-              </div>
-              <div class="legend-row">
-                <span class="dept-dot vaccine"></span>
-                <span class="dept-name">103 免疫保健科</span>
-                <span class="dept-percent">28%</span>
-                <span class="dept-amount">¥ 4,149.60</span>
-              </div>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <!-- 第三行 · 医生接诊效能与满意度排行表 -->
-    <el-card class="table-card" shadow="never">
-      <template #header>
-        <div class="chart-header">
-          <span>👨‍⚕️ 医生接诊效能与宠主满意度排行</span>
-          <span class="table-sub-rule">严格遵循门诊规程 · 处方合理用药质控评分</span>
+    <!-- Row 1: 4 张高密度 KPI 指标卡 (内嵌 SVG Sparkline 微趋势) -->
+    <section class="kpi-grid-row">
+      <div class="kpi-metric-card mp-card">
+        <div class="kpi-head">
+          <span class="title">今日门诊接诊量</span>
+          <span class="trend up">↑ 12.5%</span>
         </div>
-      </template>
+        <div class="kpi-main-val">
+          <span class="num num-tabular">48</span>
+          <span class="unit">例</span>
+        </div>
+        <div class="mini-sparkline-box">
+          <svg viewBox="0 0 120 28" class="sparkline-svg">
+            <path d="M0,22 Q25,14 45,18 T85,8 T120,4" fill="none" stroke="#0D7A6F" stroke-width="2.5" />
+          </svg>
+        </div>
+        <div class="kpi-foot">
+          <span>分时预约率 87.5% (一人一号一宠)</span>
+        </div>
+      </div>
 
-      <el-table :data="doctorRankings" stripe border style="width: 100%">
-        <el-table-column type="index" label="排名" width="70" align="center" />
-        <el-table-column label="出诊医生" min-width="140">
-          <template #default="{ row }">
-            <div class="doctor-profile-cell">
-              <span class="doc-emoji">👨‍⚕️</span>
-              <div class="doc-names">
-                <span class="name">{{ row.name }}</span>
-                <span class="title">{{ row.title }}</span>
-              </div>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="department" label="所属科室" width="160" />
-        <el-table-column prop="completedVisits" label="今日接诊 (例)" width="130" align="right">
-          <template #default="{ row }">
-            <strong class="tabular-nums font-bold">{{ row.completedVisits }}</strong>
-          </template>
-        </el-table-column>
-        <el-table-column prop="avgWaitMinutes" label="平均候诊时长" width="140">
-          <template #default="{ row }">
-            <span class="tabular-nums">{{ row.avgWaitMinutes }} 分钟</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="complianceRate" label="处方合规率" width="140">
-          <template #default="{ row }">
-            <el-progress
-              :percentage="row.complianceRate"
-              :color="row.complianceRate >= 98 ? '#10B981' : '#F59E0B'"
-              :stroke-width="8"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column prop="rating" label="宠主满意度评价" width="160">
-          <template #default="{ row }">
-            <el-rate
-              v-model="row.rating"
-              disabled
-              show-score
-              text-color="#f59e0b"
-              score-template="{value} 分"
-            />
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+      <div class="kpi-metric-card mp-card">
+        <div class="kpi-head">
+          <span class="title">今日门诊总营收</span>
+          <span class="trend up">↑ 8.3%</span>
+        </div>
+        <div class="kpi-main-val">
+          <span class="currency">¥</span>
+          <span class="num num-tabular">14,820.00</span>
+        </div>
+        <div class="mini-sparkline-box">
+          <svg viewBox="0 0 120 28" class="sparkline-svg">
+            <path d="M0,24 Q30,16 60,20 T95,6 T120,2" fill="none" stroke="#D97706" stroke-width="2.5" />
+          </svg>
+        </div>
+        <div class="kpi-foot">
+          <span>先诊后付线上结算占比 92.4%</span>
+        </div>
+      </div>
+
+      <div class="kpi-metric-card mp-card">
+        <div class="kpi-head">
+          <span class="title">平均客单价 (ARPU)</span>
+          <span class="trend stable">持平稳态</span>
+        </div>
+        <div class="kpi-main-val">
+          <span class="currency">¥</span>
+          <span class="num num-tabular">308.75</span>
+        </div>
+        <div class="mini-sparkline-box">
+          <svg viewBox="0 0 120 28" class="sparkline-svg">
+            <path d="M0,14 Q35,16 65,13 T95,14 T120,12" fill="none" stroke="#0891B2" stroke-width="2.5" />
+          </svg>
+        </div>
+        <div class="kpi-foot">
+          <span>药品 ¥148 + 检查 ¥140 + 诊金 ¥20</span>
+        </div>
+      </div>
+
+      <div class="kpi-metric-card mp-card">
+        <div class="kpi-head">
+          <span class="title">30日客户复诊率</span>
+          <span class="trend up">↑ 3.1%</span>
+        </div>
+        <div class="kpi-main-val">
+          <span class="num num-tabular">64.2</span>
+          <span class="unit">%</span>
+        </div>
+        <div class="mini-sparkline-box">
+          <svg viewBox="0 0 120 28" class="sparkline-svg">
+            <path d="M0,20 Q25,12 50,16 T85,8 T120,3" fill="none" stroke="#059669" stroke-width="2.5" />
+          </svg>
+        </div>
+        <div class="kpi-foot">
+          <span>慢病随访与下针推算触达转化</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 2: 7:5 双栏 ECharts 核心图表 -->
+    <section class="charts-7-5-row">
+      <!-- 左图 (7): 近30日门诊量(柱)与总营收(折线)双轴图 -->
+      <div class="chart-box left-7 mp-card">
+        <div class="chart-head">
+          <div class="title-wrap">
+            <h3>近 30 日门诊量与营业收入双轴走势</h3>
+            <span class="sub">柱状: 门诊接诊人次 (例) | 折线: 实收营业额 (元)</span>
+          </div>
+          <div class="legend-pills">
+            <span class="pill-teal">● 接诊人次</span>
+            <span class="pill-amber">━ 门诊营收</span>
+          </div>
+        </div>
+        <div ref="comboChartRef" class="echarts-container-combo"></div>
+      </div>
+
+      <!-- 右图 (5): 犬 / 猫 / 异宠客群营收占比环形图 -->
+      <div class="chart-box right-5 mp-card">
+        <div class="chart-head">
+          <div class="title-wrap">
+            <h3>物种客群与科室营收占比</h3>
+            <span class="sub">犬、猫、异宠多物种医疗服务结构</span>
+          </div>
+          <div class="toggle-mode">
+            <el-radio-group v-model="donutMode" size="small" @change="updateDonutChart">
+              <el-radio-button label="species">物种客群</el-radio-button>
+              <el-radio-button label="dept">科室营收</el-radio-button>
+            </el-radio-group>
+          </div>
+        </div>
+        <div ref="donutChartRef" class="echarts-container-donut"></div>
+      </div>
+    </section>
+
+    <!-- Row 3: 宠院特色运营行动区 · 左右双卡 -->
+    <section class="action-dual-row">
+      <!-- 左卡: 未来 30 天疫苗到期潜客召回池 -->
+      <div class="action-card recall-pool-card mp-card">
+        <div class="action-card-head">
+          <div class="title-wrap">
+            <h3>📅 未来 30 天疫苗到期潜客召回池</h3>
+            <span class="badge-recall">待召回 <strong>{{ recallList.length }}</strong> 位宠主</span>
+          </div>
+          <el-button
+            type="warning"
+            size="small"
+            :loading="sendingBatchRecall"
+            @click="handleBatchRecall"
+          >
+            📢 一键批量推送微信提醒
+          </el-button>
+        </div>
+
+        <div class="recall-table-wrap">
+          <el-table :data="recallList" size="small" stripe border style="width: 100%">
+            <el-table-column label="就诊宠物" min-width="120">
+              <template #default="{ row }">
+                <span class="pet-name"><strong>{{ row.petName }}</strong> ({{ row.species }})</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="ownerName" label="宠主联系电话" min-width="140">
+              <template #default="{ row }">
+                <span>{{ row.ownerName }} ({{ row.phone }})</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="vaccineType" label="到期免疫项" min-width="130" />
+            <el-table-column prop="dueDate" label="到期日期" width="105">
+              <template #default="{ row }">
+                <span class="num-tabular danger-date">{{ row.dueDate }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="daysLeft" label="剩余" width="75">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.daysLeft <= 7 ? 'danger' : 'warning'">
+                  {{ row.daysLeft }} 天
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="90" align="center">
+              <template #default="{ row }">
+                <el-button type="primary" link size="small" @click="handleSendSingleRecall(row)">
+                  单独提醒
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
+
+      <!-- 右卡: 3 诊室效能与医生满意度监控表 -->
+      <div class="action-card efficiency-card mp-card">
+        <div class="action-card-head">
+          <div class="title-wrap">
+            <h3>🩺 3 诊室医疗效能与宠主满意度质控</h3>
+            <span class="sub">实时叫号接诊时长、过号率与 5 星评价监控</span>
+          </div>
+        </div>
+
+        <div class="efficiency-table-wrap">
+          <el-table :data="roomEfficiencyData" size="small" stripe border style="width: 100%">
+            <el-table-column prop="roomName" label="诊室 / 出诊主治" min-width="130">
+              <template #default="{ row }">
+                <strong>{{ row.roomName }}</strong>
+                <div class="doc-sub">{{ row.doctorName }} ({{ row.title }})</div>
+              </template>
+            </el-table-column>
+            <el-table-column prop="todayVisits" label="接诊 (例)" width="85" align="right">
+              <template #default="{ row }">
+                <strong class="num-tabular">{{ row.todayVisits }}</strong>
+              </template>
+            </el-table-column>
+            <el-table-column prop="avgWait" label="平均候诊" width="95">
+              <template #default="{ row }">
+                <span class="num-tabular">{{ row.avgWait }} min</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="passRate" label="过号率" width="85">
+              <template #default="{ row }">
+                <span class="num-tabular" :class="{ 'warn-pass': row.passRate > 5 }">{{ row.passRate }}%</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="rating" label="5星评价均分" width="130">
+              <template #default="{ row }">
+                <el-rate
+                  v-model="row.rating"
+                  disabled
+                  show-score
+                  text-color="#F59E0B"
+                  score-template="{value}"
+                />
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
+import * as echarts from 'echarts'
 import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const timeRange = ref('MONTH')
+const donutMode = ref('species') // 'species' | 'dept'
+const sendingBatchRecall = ref(false)
 
-const trendData = ref([
-  { date: '11-01', revenue: 11200, volumePercent: 65 },
-  { date: '11-04', revenue: 12500, volumePercent: 72 },
-  { date: '11-07', revenue: 14100, volumePercent: 80 },
-  { date: '11-10', revenue: 13200, volumePercent: 75 },
-  { date: '11-13', revenue: 15400, volumePercent: 88 },
-  { date: '11-16', revenue: 13900, volumePercent: 79 },
-  { date: '11-19', revenue: 16200, volumePercent: 94 },
-  { date: '11-21', revenue: 14820, volumePercent: 85 }
+// 疫苗召回潜客
+const recallList = ref([
+  { id: 1, petName: '豆豆', species: '犬', ownerName: '张建军', phone: '138****1024', vaccineType: '狂犬病灭活疫苗', dueDate: '2026-11-26', daysLeft: 5 },
+  { id: 2, petName: '奶球', species: '猫', ownerName: '林小雨', phone: '139****5566', vaccineType: '猫三联核心第二针', dueDate: '2026-11-28', daysLeft: 7 },
+  { id: 3, petName: '黑豹', species: '犬', ownerName: '王大壮', phone: '137****8899', vaccineType: '犬八联高危加强', dueDate: '2026-12-05', daysLeft: 14 },
+  { id: 4, petName: '雪球', species: '猫', ownerName: '陈阿姨', phone: '136****4432', vaccineType: '体内外一体化驱虫', dueDate: '2026-12-10', daysLeft: 19 }
 ])
 
-const doctorRankings = ref([
-  { name: '赵建华', title: '主治医师', department: '101 小动物全科内科', completedVisits: 22, avgWaitMinutes: 14, complianceRate: 99, rating: 4.9 },
-  { name: '王医生', title: '主任医师', department: '102 软组织与骨外科', completedVisits: 14, avgWaitMinutes: 18, complianceRate: 98, rating: 4.8 },
-  { name: '刘医生', title: '执业兽医', department: '103 免疫体检保健科', completedVisits: 12, avgWaitMinutes: 10, complianceRate: 100, rating: 5.0 }
+// 3 诊室效能数据
+const roomEfficiencyData = ref([
+  { roomName: '1号内科诊室', doctorName: '李明', title: '主治兽医师', todayVisits: 22, avgWait: 14.2, passRate: 4.5, rating: 4.9 },
+  { roomName: '2号外科诊室', doctorName: '王芳', title: '副主任兽医', todayVisits: 14, avgWait: 18.5, passRate: 7.1, rating: 4.8 },
+  { roomName: '3号疫苗绝育室', doctorName: '陈晨', title: '主治兽医师', todayVisits: 12, avgWait: 8.6, passRate: 0.0, rating: 5.0 }
 ])
+
+// ECharts 引用
+const comboChartRef = ref(null)
+const donutChartRef = ref(null)
+let comboChartInstance = null
+let donutChartInstance = null
+
+const initComboChart = () => {
+  if (!comboChartRef.value) return
+  if (comboChartInstance) comboChartInstance.dispose()
+  comboChartInstance = echarts.init(comboChartRef.value)
+
+  const days = []
+  const volumes = []
+  const revenues = []
+  for (let i = 1; i <= 30; i++) {
+    days.push(`11-${i < 10 ? '0' + i : i}`)
+    const vol = Math.floor(30 + Math.sin(i / 3) * 15 + Math.random() * 8)
+    volumes.push(vol)
+    revenues.push(Number((vol * (280 + Math.random() * 60)).toFixed(0)))
+  }
+
+  const option = {
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'cross' }
+    },
+    grid: { left: 45, right: 45, top: 25, bottom: 25 },
+    xAxis: {
+      type: 'category',
+      data: days,
+      axisLine: { lineStyle: { color: '#CBD5E1' } },
+      axisLabel: { fontSize: 11, color: '#64748B' }
+    },
+    yAxis: [
+      {
+        type: 'value',
+        name: '接诊例数',
+        position: 'left',
+        splitLine: { lineStyle: { color: '#F1F5F9' } },
+        axisLabel: { fontSize: 11, color: '#64748B' }
+      },
+      {
+        type: 'value',
+        name: '营收 (元)',
+        position: 'right',
+        splitLine: { show: false },
+        axisLabel: { fontSize: 11, color: '#64748B' }
+      }
+    ],
+    series: [
+      {
+        name: '接诊人次',
+        type: 'bar',
+        data: volumes,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#0D7A6F' },
+            { offset: 1, color: '#6EB8B0' }
+          ]),
+          borderRadius: [4, 4, 0, 0]
+        }
+      },
+      {
+        name: '门诊营收',
+        type: 'line',
+        yAxisIndex: 1,
+        smooth: true,
+        data: revenues,
+        itemStyle: { color: '#D97706' },
+        lineStyle: { width: 3, color: '#D97706' }
+      }
+    ]
+  }
+  comboChartInstance.setOption(option)
+}
+
+const updateDonutChart = () => {
+  if (!donutChartRef.value) return
+  if (!donutChartInstance) {
+    donutChartInstance = echarts.init(donutChartRef.value)
+  }
+
+  let data = []
+  if (donutMode.value === 'species') {
+    data = [
+      { value: 6840, name: '🐱 猫科诊疗 (46%)', itemStyle: { color: '#0D7A6F' } },
+      { value: 6220, name: '🐕 犬科诊疗 (42%)', itemStyle: { color: '#D97706' } },
+      { value: 1760, name: '🐰 异宠小宠 (12%)', itemStyle: { color: '#8B5CF6' } }
+    ]
+  } else {
+    data = [
+      { value: 7113, name: '101 小动物内科 (48%)', itemStyle: { color: '#0D7A6F' } },
+      { value: 4149, name: '103 免疫保健 (28%)', itemStyle: { color: '#059669' } },
+      { value: 3556, name: '102 软组织外科 (24%)', itemStyle: { color: '#0891B2' } }
+    ]
+  }
+
+  const option = {
+    tooltip: { trigger: 'item' },
+    legend: {
+      bottom: '5%',
+      left: 'center',
+      textStyle: { fontSize: 12, color: '#475569' }
+    },
+    series: [
+      {
+        name: '营收结构',
+        type: 'pie',
+        radius: ['45%', '72%'],
+        center: ['50%', '45%'],
+        avoidLabelOverlap: false,
+        itemStyle: {
+          borderRadius: 8,
+          borderColor: '#ffffff',
+          borderWidth: 2
+        },
+        label: { show: false },
+        emphasis: {
+          label: {
+            show: true,
+            fontSize: 14,
+            fontWeight: 'bold'
+          }
+        },
+        data: data
+      }
+    ]
+  }
+  donutChartInstance.setOption(option)
+}
+
+const handleRangeChange = () => {
+  ElMessage.success(`已切换时间维度：${timeRange.value}`)
+  initComboChart()
+}
 
 const handleExportReport = () => {
-  ElMessage.success('正在导出全院经营财务报表 Excel...')
+  ElMessage.success('月度经营数据审计报表 (.xlsx) 已生成并下载！')
 }
+
+const handleBatchRecall = () => {
+  sendingBatchRecall.value = true
+  setTimeout(() => {
+    sendingBatchRecall.value = false
+    ElMessage.success(`✓ 成功向全部 ${recallList.value.length} 位宠主推送疫苗到期关怀提醒！`)
+  }, 800)
+}
+
+const handleSendSingleRecall = (row) => {
+  ElMessage.success(`已向 ${row.ownerName} (${row.petName}) 单独发送疫苗预约提醒短信`)
+}
+
+onMounted(() => {
+  nextTick(() => {
+    initComboChart()
+    updateDonutChart()
+    window.addEventListener('resize', () => {
+      comboChartInstance?.resize()
+      donutChartInstance?.resize()
+    })
+  })
+})
 </script>
 
 <style scoped lang="scss">
-.admin-dashboard-page {
+.medipaw-admin-dashboard-layout {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+  padding: 14px 18px;
+  background-color: var(--el-bg-color-page);
 }
 
-.admin-top-filter-bar {
+.admin-top-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 12px 18px;
   background: #ffffff;
-  padding: 14px 20px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border-radius: 10px;
 
-  .filter-left {
+  .bar-left {
     h2 {
       margin: 0 0 4px 0;
-      font-size: 18px;
-      color: #0f172a;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0F172A;
     }
     .sub-desc {
       font-size: 12px;
-      color: #64748b;
+      color: #64748B;
     }
   }
 
-  .filter-right {
+  .bar-right {
     display: flex;
-    gap: 12px;
     align-items: center;
+    gap: 12px;
   }
 }
 
-.kpi-row {
-  .kpi-card {
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
+/* KPI Row */
+.kpi-grid-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
 
-    .kpi-title-row {
+  .kpi-metric-card {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 14px 16px;
+
+    .kpi-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
 
-      .label {
-        font-size: 13px;
-        color: #64748b;
+      .title {
+        font-size: 12px;
+        color: #64748B;
+        font-weight: 500;
+      }
+
+      .trend {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 1px 6px;
+        border-radius: 4px;
+
+        &.up { background: #ECFDF5; color: #059669; }
+        &.stable { background: #F1F5F9; color: #64748B; }
       }
     }
 
-    .kpi-number-row {
+    .kpi-main-val {
       display: flex;
       align-items: baseline;
-      gap: 4px;
-      margin-bottom: 8px;
+      gap: 3px;
+      margin-bottom: 4px;
 
       .currency {
-        font-size: 18px;
-        font-weight: 700;
-        color: #0f172a;
+        font-size: 14px;
+        color: #0F172A;
+        font-weight: 600;
       }
-      .big-number {
-        font-size: 28px;
+      .num {
+        font-size: 22px;
         font-weight: 800;
-        color: #0f172a;
-        font-variant-numeric: tabular-nums;
+        color: #0F172A;
       }
       .unit {
-        font-size: 14px;
-        color: #64748b;
+        font-size: 12px;
+        color: #64748B;
       }
     }
 
-    .mini-sparkline {
-      height: 24px;
-      width: 100%;
-      margin-bottom: 8px;
+    .mini-sparkline-box {
+      height: 28px;
+      margin-bottom: 6px;
       .sparkline-svg {
         width: 100%;
         height: 100%;
       }
     }
 
-    .kpi-footer-row {
-      font-size: 12px;
-      color: #94a3b8;
-      border-top: 1px solid #f1f5f9;
-      padding-top: 8px;
+    .kpi-foot {
+      font-size: 11px;
+      color: #94A3B8;
+      border-top: 1px solid #F1F5F9;
+      padding-top: 6px;
     }
   }
 }
 
-.charts-row {
-  .chart-card {
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
+/* 7:5 Row */
+.charts-7-5-row {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+  gap: 14px;
 
-    .chart-header {
+  .chart-box {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 14px 16px;
+
+    .chart-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-weight: 700;
-      color: #0f172a;
-      font-size: 15px;
+      margin-bottom: 12px;
 
-      .legend-tags {
-        display: flex;
-        gap: 14px;
-        font-size: 12px;
-        font-weight: normal;
-        color: #64748b;
-
-        .legend-item {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-
-          .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            &.bar { background-color: #0d9488; }
-            &.line { background-color: #f59e0b; }
-          }
+      .title-wrap {
+        h3 {
+          margin: 0 0 3px 0;
+          font-size: 14px;
+          font-weight: 700;
+          color: #0F172A;
+        }
+        .sub {
+          font-size: 11px;
+          color: #94A3B8;
         }
       }
+
+      .legend-pills {
+        display: flex;
+        gap: 10px;
+        font-size: 11px;
+
+        .pill-teal { color: #0D7A6F; font-weight: 600; }
+        .pill-amber { color: #D97706; font-weight: 600; }
+      }
+    }
+
+    .echarts-container-combo {
+      height: 260px;
+      width: 100%;
+    }
+
+    .echarts-container-donut {
+      height: 260px;
+      width: 100%;
     }
   }
 }
 
-.trend-visual-box {
-  padding: 10px 0;
+/* Action Dual Row */
+.action-dual-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
 
-  .trend-bars-container {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    height: 200px;
-    padding-top: 20px;
-    border-bottom: 1px solid #e2e8f0;
+  .action-card {
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 14px 16px;
 
-    .trend-col {
+    .action-card-head {
       display: flex;
-      flex-direction: column;
+      justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      flex: 1;
+      margin-bottom: 12px;
 
-      .bar-track {
-        width: 24px;
-        height: 160px;
-        background: #f1f5f9;
-        border-radius: 4px;
+      .title-wrap {
         display: flex;
-        align-items: flex-end;
+        align-items: center;
+        gap: 8px;
 
-        .bar-fill {
-          width: 100%;
-          background: linear-gradient(180deg, #0d9488, #2dd4bf);
+        h3 {
+          margin: 0;
+          font-size: 14px;
+          font-weight: 700;
+          color: #0F172A;
+        }
+
+        .badge-recall {
+          font-size: 11px;
+          color: #D97706;
+          background: #FFFBEB;
+          padding: 1px 6px;
           border-radius: 4px;
-          position: relative;
-          cursor: pointer;
-          transition: height 0.3s ease;
+        }
 
-          &:hover .bar-tooltip {
-            opacity: 1;
-            transform: translateY(-4px);
-          }
-
-          .bar-tooltip {
-            position: absolute;
-            top: -26px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: #0f172a;
-            color: #ffffff;
-            font-size: 10px;
-            padding: 2px 6px;
-            border-radius: 4px;
-            opacity: 0;
-            pointer-events: none;
-            transition: all 0.2s;
-            white-space: nowrap;
-          }
+        .sub {
+          font-size: 11px;
+          color: #94A3B8;
         }
       }
-
-      .day-label {
-        font-size: 11px;
-        color: #64748b;
-      }
     }
-  }
-}
 
-.donut-visual-box {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 10px 0;
-
-  .donut-chart-mock {
-    width: 160px;
-    height: 160px;
-    border-radius: 50%;
-    background: conic-gradient(
-      #0d9488 0% 48%,
-      #2563eb 48% 72%,
-      #f59e0b 72% 100%
-    );
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 16px;
-
-    .donut-center-text {
-      width: 100px;
-      height: 100px;
-      border-radius: 50%;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-
-      .total-amount {
-        font-weight: 800;
-        font-size: 18px;
-        color: #0f172a;
-        font-variant-numeric: tabular-nums;
-      }
-      .total-label {
-        font-size: 11px;
-        color: #94a3b8;
-      }
+    .danger-date {
+      color: #DC2626;
+      font-weight: 600;
     }
-  }
 
-  .donut-legend-list {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-
-    .legend-row {
-      display: flex;
-      align-items: center;
-      font-size: 13px;
-
-      .dept-dot {
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        margin-right: 8px;
-
-        &.internal { background: #0d9488; }
-        &.surgery { background: #2563eb; }
-        &.vaccine { background: #f59e0b; }
-      }
-
-      .dept-name {
-        flex: 1;
-        color: #334155;
-      }
-      .dept-percent {
-        width: 50px;
-        color: #64748b;
-        font-variant-numeric: tabular-nums;
-      }
-      .dept-amount {
-        width: 80px;
-        text-align: right;
-        font-weight: 700;
-        color: #0f172a;
-        font-variant-numeric: tabular-nums;
-      }
+    .doc-sub {
+      font-size: 11px;
+      color: #64748B;
     }
-  }
-}
 
-.table-card {
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-
-  .chart-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-weight: 700;
-    font-size: 15px;
-
-    .table-sub-rule {
-      font-size: 12px;
-      color: #94a3b8;
-      font-weight: normal;
-    }
-  }
-
-  .doctor-profile-cell {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-
-    .doc-emoji {
-      font-size: 20px;
-    }
-    .doc-names {
-      display: flex;
-      flex-direction: column;
-      .name {
-        font-weight: 700;
-        color: #0f172a;
-      }
-      .title {
-        font-size: 11px;
-        color: #64748b;
-      }
+    .warn-pass {
+      color: #DC2626;
+      font-weight: 700;
     }
   }
 }

@@ -11,9 +11,10 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 // 全局注册所有 Element Plus 图标
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
-// 全局通用 SCSS 样式
+// 全局通用 SCSS 与 MediPaw 企业级设计系统样式
 import '@/styles/variables.scss'
 import '@/styles/common.scss'
+import '@/styles/theme-medipaw.css'
 
 const app = createApp(App)
 

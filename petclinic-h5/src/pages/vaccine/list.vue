@@ -94,7 +94,7 @@
           </view>
           <view class="row">
             <text class="label">接种兽医及诊所：</text>
-            <text class="val">{{ item.doctorName }} · 小萌兽门诊</text>
+            <text class="val">{{ item.doctorName }} · 小萌宠门诊</text>
           </view>
           <view class="row">
             <text class="label">本次接种日期：</text>
@@ -111,7 +111,7 @@
     <!-- 分支 2: 标准免疫程序模板库 (规则8) -->
     <view v-else class="template-container">
       <view class="card template-intro">
-        <view class="t-title">🐾 小萌兽国际标准猫犬免疫规范</view>
+        <view class="t-title">🐾 小萌宠国际标准猫犬免疫规范</view>
         <text class="t-desc">
           严格遵循 WSAVA (世界小动物兽医师协会) 免疫指南。幼宠需按周期完成联苗打底，成年后建议每年进行抗体效价检测或接种加强针。
         </text>

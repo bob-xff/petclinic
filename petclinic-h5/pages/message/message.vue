@@ -107,7 +107,7 @@ const messages = ref([
   {
     id: 4,
     type: 'system',
-    title: '小萌兽门诊秋冬季驱虫特惠公告',
+    title: '小萌宠门诊秋冬季驱虫特惠公告',
     content: '即日起至本月底，全院进口内外同驱滴剂享 85 折优惠，完成疫苗体检即赠爱宠定制健康档案袋。',
     createTime: '2026-11-12',
     isRead: true,

@@ -28,7 +28,7 @@ public class DeptController {
     /**
      * 查询所有可用科室列表 (内科诊室、外科诊室、疫苗保健诊室)
      */
-    @GetMapping
+    @GetMapping({"", "/list"})
     public Result<List<ClinicDept>> listDepts() {
         List<ClinicDept> depts = deptService.getActiveDepts();
         return Result.ok(depts);
@@ -37,7 +37,7 @@ public class DeptController {
     /**
      * 查询科室详情
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<ClinicDept> getDeptById(@PathVariable Long id) {
         ClinicDept dept = deptService.getById(id);
         return Result.ok(dept);
@@ -55,9 +55,11 @@ public class DeptController {
     /**
      * 更新科室信息
      */
-    @PutMapping("/{id}")
-    public Result<Boolean> updateDept(@PathVariable Long id, @RequestBody ClinicDept dept) {
-        dept.setId(id);
+    @PutMapping(value = {"/{id:\\d+}", ""})
+    public Result<Boolean> updateDept(@PathVariable(required = false) Long id, @RequestBody ClinicDept dept) {
+        if (id != null) {
+            dept.setId(id);
+        }
         boolean updated = deptService.updateById(dept);
         return Result.ok(updated);
     }
@@ -65,7 +67,7 @@ public class DeptController {
     /**
      * 删除科室
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public Result<Boolean> deleteDept(@PathVariable Long id) {
         boolean removed = deptService.removeById(id);
         return Result.ok(removed);

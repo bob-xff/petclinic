@@ -41,7 +41,7 @@ public class QueueController {
     /**
      * 患者呼叫未到：过号/跳过处理 (规则4: 自动顺延 2 位，再叫不到转待重排)
      */
-    @RequestMapping(value = {"/{ticketId}/pass", "/tickets/{ticketId}/skip", "/{ticketId}/skip"}, method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = {"/{ticketId:\\d+}/pass", "/tickets/{ticketId:\\d+}/skip", "/{ticketId:\\d+}/skip"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> passTicket(@PathVariable Long ticketId) {
         boolean passed = queueService.passTicket(ticketId);
         return Result.ok("过号处理成功", passed);
@@ -50,7 +50,7 @@ public class QueueController {
     /**
      * 重呼当前号
      */
-    @RequestMapping(value = {"/{ticketId}/recall", "/tickets/{ticketId}/recall"}, method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = {"/{ticketId:\\d+}/recall", "/tickets/{ticketId:\\d+}/recall"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> recallTicket(@PathVariable Long ticketId) {
         return Result.ok("重呼成功", true);
     }
@@ -58,7 +58,7 @@ public class QueueController {
     /**
      * 重新激活排队 / 迟到过号患者重排
      */
-    @RequestMapping(value = {"/{ticketId}/requeue", "/tickets/{ticketId}/requeue"}, method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = {"/{ticketId:\\d+}/requeue", "/tickets/{ticketId:\\d+}/requeue"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> requeueTicket(@PathVariable Long ticketId) {
         boolean requeued = queueService.requeueTicket(ticketId);
         return Result.ok("已重新加入排队队列", requeued);
@@ -67,7 +67,7 @@ public class QueueController {
     /**
      * 获取排队号详情
      */
-    @GetMapping(value = {"/ticket/{ticketId}", "/tickets/{ticketId}"})
+    @GetMapping(value = {"/ticket/{ticketId:\\d+}", "/tickets/{ticketId:\\d+}"})
     public Result<ClinicQueueTicket> getTicketById(@PathVariable Long ticketId) {
         ClinicQueueTicket ticket = queueService.getById(ticketId);
         return Result.ok(ticket);
@@ -76,7 +76,7 @@ public class QueueController {
     /**
      * 获取队列当前调度状态
      */
-    @GetMapping("/status")
+    @GetMapping({"/status", "/current"})
     public Result<QueueScreenVO> getQueueStatus() {
         return getScreenData();
     }
@@ -84,7 +84,7 @@ public class QueueController {
     /**
      * 获取候诊大屏全屏实时数据 (公开接口，作为 WebSocket 断线时的 3秒轮询降级通路)
      */
-    @GetMapping("/screen/active")
+    @GetMapping({"/screen/active", "/screen", "/screen/status"})
     public Result<QueueScreenVO> getScreenData() {
         QueueScreenVO screenData = queueService.getScreenData();
         return Result.ok(screenData);

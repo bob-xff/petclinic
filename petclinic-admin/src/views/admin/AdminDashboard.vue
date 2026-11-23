@@ -3,7 +3,7 @@
     <!-- 顶部时间筛选通栏 -->
     <header class="admin-top-bar mp-card">
       <div class="bar-left">
-        <h2>📊 萌宠智医 · 院长数字化经营驾驶舱</h2>
+        <h2>📊 小萌宠门诊 · 院长数字化经营驾驶舱</h2>
         <span class="sub-desc">实时医疗质量质控 · 全院门诊营收与效能分析 · 犬猫异宠客群全景</span>
       </div>
 

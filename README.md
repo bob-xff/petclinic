@@ -1,7 +1,7 @@
-# 🐾 萌宠智医 · MediPaw Clinic 门诊全流程平台 (v1.1)
+# 🐾 小萌宠门诊 · MediPaw Clinic 门诊全流程平台 (v1.1)
 
 > **面向中小型连锁与独立宠物医院的企业级全流程数字化医疗 SaaS 平台**  
-> 核心品牌：**萌宠智医 · MediPaw Clinic**（设计哲学：**Clinical Precision × Biological Warmth**）  
+> 核心品牌：**小萌宠门诊 · MediPaw Clinic**（设计哲学：**Clinical Precision × Biological Warmth**）  
 > 核心特色：**先诊后付闭环 · 零抽屉心流接诊工作台 · FAS防应激分级 · 空管塔台式签到 · 3 诊室深松石夜色叫号大屏 · 拟物化宠物健康护照与登机牌动态岛 · 严格角色权限隔离**
 
 ---
@@ -24,7 +24,7 @@ gitGraph
    checkout main
    merge dev tag: "v1.0.0" id: "release: v1.0.0 稳定可用版本"
    checkout dev
-   commit id: "feat(v1.1): 全案落地 萌宠智医(MediPaw) 企业级医疗SaaS多端全案升级"
+   commit id: "feat(v1.1): 全案落地 小萌宠门诊(MediPaw) 企业级医疗SaaS多端全案升级"
 ```
 
 ### 1.1 分支职责与准入规则
@@ -42,12 +42,12 @@ gitGraph
 
 ## 📝 二、 版本更新历程 (Changelog)
 
-### [v1.1.0] - 2026-11-23 (萌宠智医 · MediPaw 企业级多端全案 UI 与前端架构规范全新升级)
+### [v1.1.0] - 2026-11-23 (小萌宠门诊 · MediPaw 企业级多端全案 UI 与前端架构规范全新升级)
 
 依据最新发布的《宠物门诊全流程平台（petclinic）· 企业级多端全案 UI 与前端架构设计规范（v2.0）》，全案彻底重构：
 
 * **全局品牌视觉与设计系统 (Design Tokens & Theme)**：
-  * **定名与标志**：品牌定名**「萌宠智医 · MediPaw Clinic」**；封装标准矢量 `<BrandLogo />`（医疗十字 + 3趾肉垫 + 暖琥珀微光，支持 light/dark/icon 变体）。
+  * **定名与标志**：品牌定名**「小萌宠门诊 · MediPaw Clinic」**；封装标准矢量 `<BrandLogo />`（医疗十字 + 3趾肉垫 + 暖琥珀微光，支持 light/dark/icon 变体）。
   * **色彩矩阵**：全面覆写 Element Plus 主色为临床鼠尾草绿（`#0D7A6F`）、暖琥珀（`#D97706`/`#F59E0B`）、临床珊瑚红（`#DC2626`）、画布底色极浅暖灰（`#F6F7F5`）与等宽数字 `.num-tabular`。
   * **5 大宠物医疗语义组件**：
     1. `<PetIdentityChip />`：犬猫异宠专属头像底托、性别绝育合体标、人类折算岁数 Hover 换算。

@@ -52,7 +52,7 @@ public class AppointmentController {
     /**
      * 取消挂号单 (规则2: 提前 2 小时允许免费取消，兼容 PUT 与 POST)
      */
-    @RequestMapping(value = "/{id}/cancel", method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = "/{id:\\d+}/cancel", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> cancelAppointment(
             @PathVariable Long id,
             @RequestParam(defaultValue = "用户主动取消") String reason) {
@@ -63,7 +63,7 @@ public class AppointmentController {
     /**
      * 前台或扫码签到取号 (规则3: 就诊前30分钟开放签到，生成排队票，兼容 PUT 与 POST)
      */
-    @RequestMapping(value = "/{id}/check-in", method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = "/{id:\\d+}/check-in", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<ClinicQueueTicket> checkIn(@PathVariable Long id) {
         ClinicQueueTicket ticket = appointmentService.checkIn(id);
         return Result.ok("签到成功，已进入排队队列", ticket);
@@ -82,9 +82,9 @@ public class AppointmentController {
     }
 
     /**
-     * 分页查询预约记录 (PC 管理端与前台)
+     * 分页查询预约记录 (兼容 /page, /list 与直接路径)
      */
-    @GetMapping
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<ClinicAppointment>> listAppointments(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,

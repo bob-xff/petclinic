@@ -29,9 +29,9 @@ public class DoctorController {
     private final DoctorService doctorService;
 
     /**
-     * 分页查询医生列表
+     * 分页查询医生列表 (支持 /doctors, /doctors/list 与 /doctors/page)
      */
-    @GetMapping
+    @GetMapping({"", "/list", "/page"})
     public Result<PageResult<ClinicDoctor>> listDoctors(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -52,16 +52,16 @@ public class DoctorController {
     /**
      * 按科室查询可接诊医生列表 (预约挂号第一步筛选)
      */
-    @GetMapping("/dept/{deptId}")
+    @GetMapping("/dept/{deptId:\\d+}")
     public Result<List<ClinicDoctor>> getDoctorsByDeptId(@PathVariable Long deptId) {
         List<ClinicDoctor> doctors = doctorService.getByDeptId(deptId);
         return Result.ok(doctors);
     }
 
     /**
-     * 查询医生详情
+     * 查询医生详情 (限制为数字ID，防止截胡 /list 等子路径)
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<ClinicDoctor> getDoctorById(@PathVariable Long id) {
         ClinicDoctor doctor = doctorService.getById(id);
         return Result.ok(doctor);
@@ -79,9 +79,11 @@ public class DoctorController {
     /**
      * 修改医生档案
      */
-    @PutMapping("/{id}")
-    public Result<Boolean> updateDoctor(@PathVariable Long id, @RequestBody ClinicDoctor doctor) {
-        doctor.setId(id);
+    @PutMapping(value = {"/{id:\\d+}", ""})
+    public Result<Boolean> updateDoctor(@PathVariable(required = false) Long id, @RequestBody ClinicDoctor doctor) {
+        if (id != null) {
+            doctor.setId(id);
+        }
         boolean updated = doctorService.updateById(doctor);
         return Result.ok(updated);
     }
@@ -89,7 +91,7 @@ public class DoctorController {
     /**
      * 删除医生档案
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public Result<Boolean> deleteDoctor(@PathVariable Long id) {
         boolean removed = doctorService.removeById(id);
         return Result.ok(removed);

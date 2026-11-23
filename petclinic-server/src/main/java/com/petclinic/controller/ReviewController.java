@@ -40,7 +40,7 @@ public class ReviewController {
     /**
      * 管理端审核评价 (通过/驳回隐藏，并可回复)
      */
-    @PutMapping(value = {"/audit", "/{id}/audit"})
+    @PutMapping(value = {"/audit", "/{id:\\d+}/audit"})
     public Result<Boolean> auditReview(
             @PathVariable(required = false) Long id,
             @RequestBody ReviewAuditRequest request) {
@@ -54,7 +54,7 @@ public class ReviewController {
     /**
      * 评价回复
      */
-    @PutMapping("/{id}/reply")
+    @PutMapping("/{id:\\d+}/reply")
     public Result<Boolean> replyReview(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
         ClinicReview review = reviewService.getById(id);
         if (review != null) {
@@ -67,7 +67,7 @@ public class ReviewController {
     /**
      * 查询公开评价列表 (展示已审核通过的内容，匿名信息脱敏)
      */
-    @GetMapping("/public")
+    @GetMapping({"/public", "/page"})
     public Result<PageResult<ClinicReview>> getPublicReviews(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -77,9 +77,9 @@ public class ReviewController {
     }
 
     /**
-     * 管理端全量查询评价列表
+     * 管理端全量查询评价列表 (兼容 /page, /list, /admin 与直接路径)
      */
-    @GetMapping(value = {"", "/admin"})
+    @GetMapping(value = {"", "/admin", "/list"})
     public Result<PageResult<ClinicReview>> getAdminReviews(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -89,9 +89,9 @@ public class ReviewController {
     }
 
     /**
-     * 查询单条评价详情
+     * 查询单条评价详情 (限定数字正则防止截胡)
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<ClinicReview> getReviewById(@PathVariable Long id) {
         ClinicReview review = reviewService.getById(id);
         return Result.ok(review);

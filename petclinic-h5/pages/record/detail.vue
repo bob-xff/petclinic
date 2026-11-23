@@ -2,7 +2,7 @@
   <view class="record-page safe-bottom">
     <!-- 顶部就诊基础信息卡片 -->
     <view class="hero-card">
-      <view class="clinic-flag">小萌兽宠物医院 · 电子病历</view>
+      <view class="clinic-flag">小萌宠门诊 · 电子病历</view>
       <view class="visit-main-info">
         <view class="pet-block">
           <text class="pet-icon">{{ record.petSpecies === 'cat' ? '🐱' : '🐶' }}</text>

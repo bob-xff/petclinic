@@ -661,7 +661,7 @@
               >
                 + 登记该接种记录
               </el-button>
-            </el-form-item>
+            </el-form>
           </div>
 
           <div class="registered-vaccine-list" v-if="vaccineItems.length > 0">

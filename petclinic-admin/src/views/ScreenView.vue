@@ -5,7 +5,7 @@
       <div class="brand-left">
         <BrandLogo variant="dark" />
         <div class="brand-titles">
-          <h1 class="main-title">萌宠智医 · 智慧门诊候诊中心</h1>
+          <h1 class="main-title">小萌宠门诊 · 智慧门诊候诊中心</h1>
           <span class="sub-title">MEDIPAW CLINIC · REAL-TIME OUTPATIENT QUEUE SYSTEM</span>
         </div>
       </div>
@@ -136,7 +136,7 @@
         <div class="marquee-content-scroller">
           <span class="marquee-item">🐱 猫咪候诊建议使用透气毛巾遮挡航空箱，避免视线直接对视以缓解紧张应激反应。</span>
           <span class="marquee-divider">|</span>
-          <span class="marquee-item">📱 微信打开「萌宠智医」小程序可随时查看实时排队进度；本院实行先诊后付，诊疗完成后手机扫码即可结算。</span>
+          <span class="marquee-item">📱 微信打开「小萌宠门诊」小程序可随时查看实时排队进度；本院实行先诊后付，诊疗完成后手机扫码即可结算。</span>
           <span class="marquee-divider">|</span>
           <span class="marquee-item">🐶 犬类就诊请全程佩戴牵引绳，若宠物有易应激攻击倾向请提前告知前台医护保定。</span>
         </div>

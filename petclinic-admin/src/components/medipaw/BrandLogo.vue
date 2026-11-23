@@ -24,7 +24,7 @@
 
     <!-- 文本部分（若非仅图标态） -->
     <div v-if="variant !== 'icon'" class="brand-text-wrap">
-      <span class="brand-title">萌宠智医</span>
+      <span class="brand-title">小萌宠门诊</span>
       <span class="brand-subtitle">MEDIPAW CLINIC</span>
     </div>
   </div>

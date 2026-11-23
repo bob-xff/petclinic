@@ -51,7 +51,7 @@ public class PrescriptionController {
     /**
      * 根据就诊ID查询处方列表
      */
-    @GetMapping("/visit/{visitId}")
+    @GetMapping("/visit/{visitId:\\d+}")
     public Result<List<MedPrescription>> getPrescriptionsByVisitId(@PathVariable Long visitId) {
         List<MedPrescription> list = prescriptionService.lambdaQuery().eq(MedPrescription::getVisitId, visitId).list();
         return Result.ok(list);
@@ -60,7 +60,7 @@ public class PrescriptionController {
     /**
      * 护士/药房调配发药 (规则7: 发药后不可作废或退费)
      */
-    @PutMapping("/{id}/dispense")
+    @PutMapping("/{id:\\d+}/dispense")
     public Result<Boolean> dispenseMedicine(@PathVariable Long id, @RequestParam(required = false) Long dispenserId) {
         if (dispenserId == null) {
             dispenserId = 1L;
@@ -72,7 +72,7 @@ public class PrescriptionController {
     /**
      * 处方作废 (未发药且未付款前可操作)
      */
-    @PutMapping("/{id}/void")
+    @PutMapping("/{id:\\d+}/void")
     public Result<Boolean> voidPrescription(
             @PathVariable Long id,
             @RequestParam(defaultValue = "医生调整用药") String voidReason) {
@@ -81,27 +81,27 @@ public class PrescriptionController {
     }
 
     /**
-     * 查询处方详情
-     */
-    @GetMapping("/{id}")
-    public Result<MedPrescription> getPrescriptionById(@PathVariable Long id) {
-        MedPrescription prescription = prescriptionService.getById(id);
-        return Result.ok(prescription);
-    }
-
-    /**
      * 查询指定处方的药品明细列表
      */
-    @GetMapping("/{id}/items")
+    @GetMapping("/{id:\\d+}/items")
     public Result<List<MedPrescItem>> getPrescriptionItems(@PathVariable Long id) {
         List<MedPrescItem> items = prescriptionService.getPrescriptionItems(id);
         return Result.ok(items);
     }
 
     /**
-     * 分页查询处方列表
+     * 查询处方详情 (限定数字正则防止截胡)
      */
-    @GetMapping
+    @GetMapping("/{id:\\d+}")
+    public Result<MedPrescription> getPrescriptionById(@PathVariable Long id) {
+        MedPrescription prescription = prescriptionService.getById(id);
+        return Result.ok(prescription);
+    }
+
+    /**
+     * 分页查询处方列表 (兼容 /page, /list 与直接路径)
+     */
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<MedPrescription>> listPrescriptions(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,

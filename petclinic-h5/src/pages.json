@@ -3,7 +3,7 @@
     {
       "path": "pages/home/home",
       "style": {
-        "navigationBarTitleText": "萌宠智医",
+        "navigationBarTitleText": "小萌宠门诊",
         "navigationBarBackgroundColor": "#0D7A6F",
         "navigationBarTextStyle": "white",
         "enablePullDownRefresh": true
@@ -110,7 +110,7 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "萌宠智医 · MediPaw",
+    "navigationBarTitleText": "小萌宠门诊 · MediPaw",
     "navigationBarBackgroundColor": "#FAF8F5",
     "backgroundColor": "#FAF8F5"
   },

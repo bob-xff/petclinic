@@ -154,7 +154,7 @@ function callClinic() {
 function showClinicAddress() {
   uni.showModal({
     title: '医院地址',
-    content: '小萌兽宠物医院（示范分院）：\n广东省广州市海珠区创新科技园区 B 栋 102 门诊部',
+    content: '小萌宠门诊（示范分院）：\n广东省广州市海珠区创新科技园区 B 栋 102 门诊部',
     showCancel: false
   })
 }

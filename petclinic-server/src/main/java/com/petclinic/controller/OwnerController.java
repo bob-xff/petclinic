@@ -32,9 +32,9 @@ public class OwnerController {
     private final PetService petService;
 
     /**
-     * 分页查询宠物主客户列表
+     * 分页查询宠物主客户列表 (兼容 /page, /list 与直接路径)
      */
-    @GetMapping
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<PetOwner>> listOwners(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -44,9 +44,9 @@ public class OwnerController {
     }
 
     /**
-     * 查询指定客户详情
+     * 查询指定客户详情 (限定数字正则防止截胡)
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<PetOwner> getOwnerById(@PathVariable Long id) {
         PetOwner owner = ownerService.getById(id);
         return Result.ok(owner);
@@ -64,7 +64,7 @@ public class OwnerController {
     /**
      * 更新客户档案
      */
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public Result<Boolean> updateOwner(@PathVariable Long id, @RequestBody PetOwner owner) {
         owner.setId(id);
         boolean updated = ownerService.updateById(owner);
@@ -74,7 +74,7 @@ public class OwnerController {
     /**
      * 逻辑删除客户档案
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public Result<Boolean> deleteOwner(@PathVariable Long id) {
         boolean removed = ownerService.removeById(id);
         return Result.ok(removed);
@@ -83,7 +83,7 @@ public class OwnerController {
     /**
      * 校验客户爽约限约状态 (规则2: 爽约2次限约7天)
      */
-    @GetMapping("/{id}/check-restriction")
+    @GetMapping("/{id:\\d+}/check-restriction")
     public Result<Boolean> checkRestriction(@PathVariable Long id) {
         boolean restricted = ownerService.checkMissedRestriction(id);
         return Result.ok(restricted);
@@ -92,7 +92,7 @@ public class OwnerController {
     /**
      * 查询指定客户名下的所有宠物
      */
-    @GetMapping("/{ownerId}/pets")
+    @GetMapping("/{ownerId:\\d+}/pets")
     public Result<List<PetInfo>> getPetsByOwnerId(@PathVariable Long ownerId) {
         List<PetInfo> pets = petService.getByOwnerId(ownerId);
         return Result.ok(pets);
@@ -101,7 +101,7 @@ public class OwnerController {
     /**
      * 重置客户爽约次数与限制 (兼容 PUT 与 POST)
      */
-    @RequestMapping(value = "/{id}/reset-miss-count", method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = "/{id:\\d+}/reset-miss-count", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> resetMissCount(@PathVariable Long id) {
         boolean updated = ownerService.lambdaUpdate()
                 .set(PetOwner::getMissedCount, 0)

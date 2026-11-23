@@ -28,9 +28,9 @@ public class VisitController {
     private final VisitService visitService;
 
     /**
-     * 分页查询就诊记录
+     * 分页查询就诊记录 (兼容 /page, /list 与直接路径)
      */
-    @GetMapping
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<ClinicVisit>> listVisits(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -71,7 +71,7 @@ public class VisitController {
     /**
      * 医生开始接诊 (状态流转至 consulting)
      */
-    @RequestMapping(value = {"/{id}/start", "/{id}/start-consulting"}, method = {RequestMethod.POST, RequestMethod.PUT})
+    @RequestMapping(value = {"/{id:\\d+}/start", "/{id:\\d+}/start-consulting"}, method = {RequestMethod.POST, RequestMethod.PUT})
     public Result<Boolean> startConsulting(
             @PathVariable Long id,
             @RequestParam(required = false) Long doctorId) {
@@ -85,7 +85,7 @@ public class VisitController {
     /**
      * 门诊接诊完毕开出处方 (状态流转至 to_pay 先诊后付)
      */
-    @RequestMapping(value = {"/{id}/finish", "/{id}/finish-consulting"}, method = {RequestMethod.POST, RequestMethod.PUT})
+    @RequestMapping(value = {"/{id:\\d+}/finish", "/{id:\\d+}/finish-consulting"}, method = {RequestMethod.POST, RequestMethod.PUT})
     public Result<Boolean> finishConsulting(@PathVariable Long id) {
         boolean finished = visitService.finishConsulting(id);
         return Result.ok("接诊已完成，请前往缴费", finished);
@@ -94,7 +94,7 @@ public class VisitController {
     /**
      * 缴费完成后诊次闭环归档 (状态流转至 finished)
      */
-    @PostMapping("/{id}/complete")
+    @PostMapping("/{id:\\d+}/complete")
     public Result<Boolean> completeVisit(@PathVariable Long id) {
         boolean completed = visitService.completeVisit(id);
         return Result.ok("就诊全流程已顺利完成", completed);
@@ -103,7 +103,7 @@ public class VisitController {
     /**
      * 爽约标记
      */
-    @PostMapping("/{id}/missed")
+    @PostMapping("/{id:\\d+}/missed")
     public Result<Boolean> markMissed(@PathVariable Long id) {
         boolean missed = visitService.markMissed(id);
         return Result.ok("已标记为爽约", missed);
@@ -112,7 +112,7 @@ public class VisitController {
     /**
      * 获取就诊单当前状态详情
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<ClinicVisit> getVisitById(@PathVariable Long id) {
         ClinicVisit visit = visitService.getById(id);
         return Result.ok(visit);

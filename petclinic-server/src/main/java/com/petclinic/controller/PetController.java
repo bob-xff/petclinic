@@ -29,9 +29,9 @@ public class PetController {
     private final PetService petService;
 
     /**
-     * 分页查询宠物档案列表
+     * 分页查询宠物档案列表 (兼容 /page, /list 与直接根路径)
      */
-    @GetMapping
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<PetInfo>> listPets(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -43,16 +43,16 @@ public class PetController {
     /**
      * 根据宠物主 ID 查询名下所有宠物 (H5 端卡片式切换)
      */
-    @GetMapping("/owner/{ownerId}")
+    @GetMapping("/owner/{ownerId:\\d+}")
     public Result<List<PetInfo>> getPetsByOwnerId(@PathVariable Long ownerId) {
         List<PetInfo> pets = petService.getByOwnerId(ownerId);
         return Result.ok(pets);
     }
 
     /**
-     * 查询指定宠物详情
+     * 查询指定宠物详情 (限定数字正则防止截胡)
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<PetInfo> getPetById(@PathVariable Long id) {
         PetInfo pet = petService.getById(id);
         return Result.ok(pet);
@@ -70,7 +70,7 @@ public class PetController {
     /**
      * 更新宠物档案
      */
-    @PutMapping(value = {"", "/{id}"})
+    @PutMapping(value = {"", "/{id:\\d+}"})
     public Result<Boolean> updatePet(@PathVariable(required = false) Long id, @RequestBody PetInfo pet) {
         if (id != null) {
             pet.setId(id);
@@ -82,7 +82,7 @@ public class PetController {
     /**
      * 获取宠物体重趋势记录
      */
-    @GetMapping("/{petId}/weights")
+    @GetMapping("/{petId:\\d+}/weights")
     public Result<List<java.util.Map<String, Object>>> getPetWeights(@PathVariable Long petId) {
         PetInfo pet = petService.getById(petId);
         List<java.util.Map<String, Object>> weights = new java.util.ArrayList<>();
@@ -98,7 +98,7 @@ public class PetController {
     /**
      * 逻辑删除宠物档案
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public Result<Boolean> deletePet(@PathVariable Long id) {
         boolean removed = petService.removeById(id);
         return Result.ok(removed);

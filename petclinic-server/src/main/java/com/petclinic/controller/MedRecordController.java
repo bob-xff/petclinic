@@ -51,7 +51,7 @@ public class MedRecordController {
     /**
      * 病历质控追加修改记录 (规则6: 提交后只能追加修正日志)
      */
-    @PostMapping(value = {"/append-log", "/{recordId}/logs"})
+    @PostMapping(value = {"/append-log", "/{recordId:\\d+}/logs"})
     public Result<MedRecordLog> appendLog(
             @PathVariable(required = false) Long recordId,
             @Valid @RequestBody MedRecordLogRequest request) {
@@ -65,34 +65,34 @@ public class MedRecordController {
     /**
      * 根据就诊ID查询病历
      */
-    @GetMapping("/visit/{visitId}")
+    @GetMapping("/visit/{visitId:\\d+}")
     public Result<MedRecord> getRecordByVisitId(@PathVariable Long visitId) {
         MedRecord record = medRecordService.getRecordByVisitId(visitId);
         return Result.ok(record);
     }
 
     /**
-     * 查询病历详情
-     */
-    @GetMapping("/{id}")
-    public Result<MedRecord> getRecordById(@PathVariable Long id) {
-        MedRecord record = medRecordService.getRecordDetail(id);
-        return Result.ok(record);
-    }
-
-    /**
      * 查询宠物历史病历时间轴 (H5成长档案 / 医护侧边栏时间线)
      */
-    @GetMapping("/pet/{petId}/timeline")
+    @GetMapping("/pet/{petId:\\d+}/timeline")
     public Result<List<MedRecord>> getPetTimeline(@PathVariable Long petId) {
         List<MedRecord> timeline = medRecordService.getPetTimeline(petId);
         return Result.ok(timeline);
     }
 
     /**
-     * 分页查询病历记录 (规则10: 兽医看自己接诊，前台只读，宠主看自己)
+     * 查询病历详情 (限定数字正则防止截胡)
      */
-    @GetMapping("/page")
+    @GetMapping("/{id:\\d+}")
+    public Result<MedRecord> getRecordById(@PathVariable Long id) {
+        MedRecord record = medRecordService.getRecordDetail(id);
+        return Result.ok(record);
+    }
+
+    /**
+     * 分页查询病历记录 (兼容 /page, /list 与直接路径)
+     */
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<MedRecord>> getRecordPage(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,

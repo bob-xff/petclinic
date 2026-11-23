@@ -3,7 +3,7 @@ import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
 import { useUserStore } from './store/user'
 
 onLaunch(() => {
-  console.log('[App] 小萌兽宠物医院 H5 启动')
+  console.log('[App] 小萌宠门诊 H5 启动')
   const userStore = useUserStore()
   // 检查本地登录态
   const token = uni.getStorageSync('petclinic_token')

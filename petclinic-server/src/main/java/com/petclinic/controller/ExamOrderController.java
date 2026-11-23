@@ -43,7 +43,7 @@ public class ExamOrderController {
     /**
      * 执行检验检查/采样 (规则7: 执行后不可退费，兼容 PUT 与 POST)
      */
-    @RequestMapping(value = "/{id}/execute", method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = "/{id:\\d+}/execute", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> executeExam(@PathVariable Long id, @RequestParam Long executorId) {
         boolean executed = examOrderService.executeExam(id, executorId);
         return Result.ok("检查已执行，开始检验分析", executed);
@@ -52,7 +52,7 @@ public class ExamOrderController {
     /**
      * 检验报告回填 (录入指标结果与附件报告图片，兼容 PUT 与 POST)
      */
-    @RequestMapping(value = "/{id}/report", method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = "/{id:\\d+}/report", method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> submitReport(@PathVariable Long id, @RequestBody ExamReportRequest request) {
         if (request.getExamOrderId() == null) {
             request.setExamOrderId(id);
@@ -70,27 +70,27 @@ public class ExamOrderController {
     }
 
     /**
-     * 查询检查单详情
-     */
-    @GetMapping("/{id}")
-    public Result<MedExamOrder> getExamById(@PathVariable Long id) {
-        MedExamOrder order = examOrderService.getById(id);
-        return Result.ok(order);
-    }
-
-    /**
      * 获取指定就诊关联的所有检查申请列表
      */
-    @GetMapping("/visit/{visitId}")
+    @GetMapping("/visit/{visitId:\\d+}")
     public Result<List<MedExamOrder>> getExamsByVisitId(@PathVariable Long visitId) {
         List<MedExamOrder> list = examOrderService.getByVisitId(visitId);
         return Result.ok(list);
     }
 
     /**
-     * 分页查询检查申请单
+     * 查询检查单详情 (限定数字正则防止截胡)
      */
-    @GetMapping
+    @GetMapping("/{id:\\d+}")
+    public Result<MedExamOrder> getExamById(@PathVariable Long id) {
+        MedExamOrder order = examOrderService.getById(id);
+        return Result.ok(order);
+    }
+
+    /**
+     * 分页查询检查申请单 (兼容 /page, /list 与直接路径)
+     */
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<MedExamOrder>> listExamOrders(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,

@@ -44,7 +44,7 @@ public class BillController {
     /**
      * 确认结算支付 (模拟支付 / 在线支付闭环)
      */
-    @RequestMapping(value = {"/pay", "/{id}/pay"}, method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = {"/pay", "/{id:\\d+}/pay"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> payBill(
             @PathVariable(required = false) Long id,
             @RequestBody BillPayRequest request) {
@@ -58,7 +58,7 @@ public class BillController {
     /**
      * 门诊项目退款申请 (规则7: 严格校验未发药与未执行)
      */
-    @RequestMapping(value = {"/refund", "/{id}/refund"}, method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = {"/refund", "/{id:\\d+}/refund"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Boolean> refundBill(
             @PathVariable(required = false) Long id,
             @RequestBody BillRefundRequest request) {
@@ -72,34 +72,34 @@ public class BillController {
     /**
      * 根据就诊ID查询账单
      */
-    @GetMapping("/visit/{visitId}")
+    @GetMapping("/visit/{visitId:\\d+}")
     public Result<FinBill> getBillByVisitId(@PathVariable Long visitId) {
         FinBill bill = billService.lambdaQuery().eq(FinBill::getVisitId, visitId).one();
         return Result.ok(bill);
     }
 
     /**
-     * 查询账单详情
-     */
-    @GetMapping("/{id}")
-    public Result<FinBill> getBillById(@PathVariable Long id) {
-        FinBill bill = billService.getById(id);
-        return Result.ok(bill);
-    }
-
-    /**
      * 查询账单收费明细项列表
      */
-    @GetMapping("/{id}/items")
+    @GetMapping("/{id:\\d+}/items")
     public Result<List<FinBillItem>> getBillItems(@PathVariable Long id) {
         List<FinBillItem> items = billService.getBillItems(id);
         return Result.ok(items);
     }
 
     /**
-     * 分页查询账单
+     * 查询账单详情
      */
-    @GetMapping
+    @GetMapping("/{id:\\d+}")
+    public Result<FinBill> getBillById(@PathVariable Long id) {
+        FinBill bill = billService.getById(id);
+        return Result.ok(bill);
+    }
+
+    /**
+     * 分页查询账单 (兼容 /page 和 /list 别名)
+     */
+    @GetMapping({"", "/page", "/list"})
     public Result<PageResult<FinBill>> listBills(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,

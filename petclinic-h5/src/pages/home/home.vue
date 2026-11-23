@@ -7,7 +7,7 @@
           <text class="paw-icon">🐾</text>
         </view>
         <view class="brand-text-col">
-          <text class="brand-name">萌宠智医 · 旗舰总院</text>
+          <text class="brand-name">小萌宠门诊 · 旗舰总院</text>
           <text class="brand-tagline">Clinical Precision × Biological Warmth</text>
         </view>
       </view>

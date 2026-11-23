@@ -204,7 +204,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PetIdentityChip from '@/components/medipaw/PetIdentityChip.vue'
 import VisitStatusPill from '@/components/medipaw/VisitStatusPill.vue'
-import { listBills, payBill, refundBill } from '@/api/billing'
+import { listBills, payBill, refundBill } from '@/api/bill'
 
 const filterKeyword = ref('')
 const filterStatus = ref('')
@@ -327,7 +327,7 @@ const handlePayBill = (bill) => {
     { confirmButtonText: '确认收款', cancelButtonText: '取消', type: 'success' }
   ).then(async () => {
     try {
-      await payBill({ billId: bill.id, payMethod: 'WECHAT' })
+      await payBill(bill.id, { payMethod: 'WECHAT' })
     } catch (e) {}
     bill.status = 'PAID'
     ElMessage.success('✓ 收款成功！已解锁药房发药与检验凭单。')
@@ -350,7 +350,7 @@ const handleRefundBill = () => {
     { confirmButtonText: '确认退费', cancelButtonText: '取消', type: 'warning' }
   ).then(async () => {
     try {
-      await refundBill({ billId: selectedBill.value.id, refundAmount: drugAmount.value })
+      await refundBill(selectedBill.value.id, { refundAmount: drugAmount.value })
     } catch (e) {}
     selectedBill.value.status = 'REFUNDED'
     ElMessage.success('退款申请已通过并原路返还宠主账户！')

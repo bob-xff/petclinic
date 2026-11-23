@@ -29,9 +29,9 @@ public class ScheduleController {
     private final ScheduleService scheduleService;
 
     /**
-     * 查询周视图排班 (支持 /schedules 与 /schedules/week)
+     * 查询周视图排班 (支持 /schedules, /schedules/week 与 /schedules/list)
      */
-    @GetMapping(value = {"", "/week"})
+    @GetMapping(value = {"", "/week", "/list"})
     public Result<List<ClinicSchedule>> getWeekSchedule(
             @RequestParam(required = false) Long doctorId,
             @RequestParam(required = false) Long deptId,
@@ -55,7 +55,7 @@ public class ScheduleController {
     /**
      * 查询指定医生在某天的可用号源时段 (供移动端/PC端挂号选择)
      */
-    @GetMapping(value = {"/available", "/slots"})
+    @GetMapping(value = {"/available", "/slots", "/available-slots"})
     public Result<List<ClinicSchedule>> getAvailableSlots(
             @RequestParam(required = false) Long doctorId,
             @RequestParam(name = "workDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate workDate,
@@ -95,9 +95,9 @@ public class ScheduleController {
     }
 
     /**
-     * 查询排班详情
+     * 查询排班详情 (限定数字正则防止截胡)
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<ClinicSchedule> getScheduleById(@PathVariable Long id) {
         ClinicSchedule schedule = scheduleService.getById(id);
         return Result.ok(schedule);
@@ -115,7 +115,7 @@ public class ScheduleController {
     /**
      * 修改排班时段
      */
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public Result<Boolean> updateSchedule(@PathVariable Long id, @RequestBody ClinicSchedule schedule) {
         schedule.setId(id);
         boolean updated = scheduleService.updateById(schedule);
@@ -125,7 +125,7 @@ public class ScheduleController {
     /**
      * 删除排班
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public Result<Boolean> deleteSchedule(@PathVariable Long id) {
         boolean removed = scheduleService.removeById(id);
         return Result.ok(removed);

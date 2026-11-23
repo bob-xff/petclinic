@@ -4,7 +4,7 @@
     <div class="brand-panel">
       <div class="brand-header">
         <div class="brand-logo">🐾</div>
-        <h1 class="brand-title">小萌兽宠物门诊</h1>
+        <h1 class="brand-title">小萌宠门诊</h1>
       </div>
 
       <div class="brand-illustration">

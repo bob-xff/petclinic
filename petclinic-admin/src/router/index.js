@@ -141,7 +141,7 @@ router.beforeEach((to, from, next) => {
 
   // 动态修改页面标题
   if (to.meta.title) {
-    document.title = `${to.meta.title} - 小萌兽宠物门诊管理系统`
+    document.title = `${to.meta.title} - 小萌宠门诊管理系统`
   }
 
   const token = localStorage.getItem('petclinic_token')

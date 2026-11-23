@@ -41,9 +41,9 @@ public class VaccineRecordController {
     }
 
     /**
-     * 分页/列表查询疫苗接种记录
+     * 分页/列表查询疫苗接种记录 (兼容 /page, /list, /records)
      */
-    @GetMapping(value = {"", "/records"})
+    @GetMapping(value = {"", "/records", "/page", "/list"})
     public Result<PageResult<PetVaccineRecord>> listVaccineRecords(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -95,16 +95,16 @@ public class VaccineRecordController {
     /**
      * 根据宠物 ID 获取其电子疫苗本流水 (H5 移动端查看)
      */
-    @GetMapping("/pet/{petId}")
+    @GetMapping("/pet/{petId:\\d+}")
     public Result<List<PetVaccineRecord>> getVaccineRecordsByPetId(@PathVariable Long petId) {
         List<PetVaccineRecord> records = vaccineRecordService.getByPetId(petId);
         return Result.ok(records);
     }
 
     /**
-     * 查询疫苗记录详情
+     * 查询疫苗记录详情 (限定正则防截胡)
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<PetVaccineRecord> getVaccineRecordById(@PathVariable Long id) {
         PetVaccineRecord record = vaccineRecordService.getById(id);
         return Result.ok(record);
@@ -113,7 +113,7 @@ public class VaccineRecordController {
     /**
      * 修改免疫记录
      */
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public Result<Boolean> updateVaccineRecord(@PathVariable Long id, @RequestBody PetVaccineRecord record) {
         record.setId(id);
         boolean updated = vaccineRecordService.updateById(record);
@@ -123,7 +123,7 @@ public class VaccineRecordController {
     /**
      * 删除免疫记录
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public Result<Boolean> deleteVaccineRecord(@PathVariable Long id) {
         boolean removed = vaccineRecordService.removeById(id);
         return Result.ok(removed);

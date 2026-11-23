@@ -1,6 +1,6 @@
 # 宠物门诊全流程平台（petclinic）· 宠物主移动端 H5
 
-小萌兽宠物医院（`petclinic-h5`）是面向宠物主人的移动端服务平台，基于 **uni-app (Vue 3 script-setup + Pinia + SCSS)** 技术栈构建。
+小萌宠门诊（`petclinic-h5`）是面向宠物主人的移动端服务平台，基于 **uni-app (Vue 3 script-setup + Pinia + SCSS)** 技术栈构建。
 
 ---
 

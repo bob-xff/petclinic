@@ -133,7 +133,7 @@ const currentClinicRoomText = computed(() => {
     case 'doctor': return '1号内科诊室 · 接诊中 | 候诊 4 位'
     case 'nurse': return '分诊调度台 · 运行正常'
     case 'admin': return '医院运营中台 · 全局监控'
-    default: return '萌宠智医 · 门诊运行中'
+    default: return '小萌宠门诊 · 门诊运行中'
   }
 })
 

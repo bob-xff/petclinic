@@ -35,9 +35,9 @@ public class DictController {
     }
 
     /**
-     * 查询所有字典列表
+     * 查询所有字典列表 (兼容 /list 和 /list-all)
      */
-    @GetMapping
+    @GetMapping({"", "/list", "/list-all"})
     public Result<List<SysDict>> listAllDicts() {
         List<SysDict> list = dictService.list();
         return Result.ok(list);
@@ -55,7 +55,7 @@ public class DictController {
     /**
      * 修改字典项
      */
-    @PutMapping("/{id}")
+    @PutMapping("/{id:\\d+}")
     public Result<Boolean> updateDict(@PathVariable Long id, @RequestBody SysDict dict) {
         dict.setId(id);
         boolean updated = dictService.updateById(dict);
@@ -65,7 +65,7 @@ public class DictController {
     /**
      * 删除字典项
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
     public Result<Boolean> deleteDict(@PathVariable Long id) {
         boolean removed = dictService.removeById(id);
         return Result.ok(removed);
@@ -101,7 +101,7 @@ public class DictController {
     /**
      * 修改药品字典
      */
-    @PutMapping("/drugs/{id}")
+    @PutMapping("/drugs/{id:\\d+}")
     public Result<Boolean> updateDrug(@PathVariable Long id, @RequestBody SysDict dict) {
         dict.setId(id);
         boolean updated = dictService.updateById(dict);
@@ -111,7 +111,7 @@ public class DictController {
     /**
      * 删除药品字典
      */
-    @DeleteMapping("/drugs/{id}")
+    @DeleteMapping("/drugs/{id:\\d+}")
     public Result<Boolean> deleteDrug(@PathVariable Long id) {
         boolean removed = dictService.removeById(id);
         return Result.ok(removed);

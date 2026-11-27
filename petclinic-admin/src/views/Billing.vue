@@ -327,10 +327,12 @@ const handlePayBill = (bill) => {
     { confirmButtonText: '确认收款', cancelButtonText: '取消', type: 'success' }
   ).then(async () => {
     try {
-      await payBill(bill.id, { payMethod: 'WECHAT' })
-    } catch (e) {}
-    bill.status = 'PAID'
-    ElMessage.success('✓ 收款成功！已解锁药房发药与检验凭单。')
+      await payBill(bill.id, { billId: bill.id, payChannel: 'WECHAT' })
+      bill.status = 'PAID'
+      ElMessage.success('✓ 收款成功！已解锁药房发药与检验凭单。')
+    } catch (e) {
+      console.error('收款失败:', e)
+    }
   }).catch(() => {})
 }
 
@@ -350,10 +352,16 @@ const handleRefundBill = () => {
     { confirmButtonText: '确认退费', cancelButtonText: '取消', type: 'warning' }
   ).then(async () => {
     try {
-      await refundBill(selectedBill.value.id, { refundAmount: drugAmount.value })
-    } catch (e) {}
-    selectedBill.value.status = 'REFUNDED'
-    ElMessage.success('退款申请已通过并原路返还宠主账户！')
+      await refundBill(selectedBill.value.id, {
+        billId: selectedBill.value.id,
+        refundAmount: drugAmount.value,
+        refundReason: '未发药原路退费'
+      })
+      selectedBill.value.status = 'REFUNDED'
+      ElMessage.success('退款申请已通过并原路返还宠主账户！')
+    } catch (e) {
+      console.error('退费失败:', e)
+    }
   }).catch(() => {})
 }
 

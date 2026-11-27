@@ -177,26 +177,28 @@ const handleLogin = () => {
       const redirect = route.query.redirect || '/dashboard'
       router.push(redirect)
     } catch (err) {
-      // 演示容灾模式：若后端尚未启动，支持前端模拟体验登录
-      console.warn('后端接口调用失败，自动进入演示离线登录态:', err)
-      const mockUser = {
-        id: loginForm.role === 'doctor' ? 101 : 1,
-        username: loginForm.username,
-        realName: loginForm.role === 'admin' ? '张院长' : (loginForm.role === 'doctor' ? '李医生(主治兽医)' : '王护士(前台)'),
-        role: loginForm.role,
-        doctorId: loginForm.role === 'doctor' ? 1 : null,
-        avatar: ''
+      if (import.meta.env.VITE_DEMO_MODE === 'true') {
+        console.warn('演示离线模式已开启，进入演示态:', err)
+        const mockUser = {
+          id: loginForm.role === 'doctor' ? 101 : 1,
+          username: loginForm.username,
+          realName: loginForm.role === 'admin' ? '张院长' : (loginForm.role === 'doctor' ? '李医生(主治兽医)' : '王护士(前台)'),
+          role: loginForm.role,
+          doctorId: loginForm.role === 'doctor' ? 1 : null,
+          avatar: ''
+        }
+        const demoToken = 'demo_token_' + Date.now()
+        localStorage.setItem('petclinic_token', demoToken)
+        localStorage.setItem('petclinic_user', JSON.stringify(mockUser))
+        localStorage.setItem('petclinic_role', loginForm.role)
+        userStore.token = demoToken
+        userStore.userInfo = mockUser
+        userStore.role = loginForm.role
+        const redirect = route.query.redirect || '/dashboard'
+        router.push(redirect)
+      } else {
+        console.warn('[Auth] 登录被拒绝:', err?.message || err)
       }
-      localStorage.setItem('petclinic_token', 'mock_jwt_token_' + Date.now())
-      localStorage.setItem('petclinic_user', JSON.stringify(mockUser))
-      localStorage.setItem('petclinic_role', loginForm.role)
-      userStore.token = 'mock_jwt_token_' + Date.now()
-      userStore.userInfo = mockUser
-      userStore.role = loginForm.role
-
-      ElMessage.success(`以【${mockUser.realName}】身份进入工作台`)
-      const redirect = route.query.redirect || '/dashboard'
-      router.push(redirect)
     } finally {
       loading.value = false
     }

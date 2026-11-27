@@ -2,6 +2,7 @@ package com.petclinic.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.petclinic.common.BaseEntity;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -28,8 +29,9 @@ public class SysUser extends BaseEntity {
     private String username;
 
     /**
-     * 加密密码
+     * 加密密码 (仅允许反序列化入参，严禁向客户端序列化输出)
      */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     /**

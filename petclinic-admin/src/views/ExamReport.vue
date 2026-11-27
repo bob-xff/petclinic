@@ -275,18 +275,27 @@ const openReportDrawer = (exam) => {
 }
 
 const submitReport = async () => {
+  if (!reportConclusion.value || !reportConclusion.value.trim()) {
+    ElMessage.warning('请填写检验报告诊断结论')
+    return
+  }
   savingReport.value = true
   try {
     await fillExamReport(currentExam.value.id, {
-      indicators: indicatorList.value,
-      conclusion: reportConclusion.value
+      examOrderId: currentExam.value.id,
+      resultSummary: reportConclusion.value.trim(),
+      conclusion: reportConclusion.value.trim(),
+      indicators: indicatorList.value
     })
-  } catch (e) {}
-  currentExam.value.status = 'REPORTED'
-  currentExam.value.resultSummary = reportConclusion.value
-  ElMessage.success('检验报告已成功发布！宠物主移动端与兽医端即刻可见')
-  savingReport.value = false
-  showReportDrawer.value = false
+    currentExam.value.status = 'REPORTED'
+    currentExam.value.resultSummary = reportConclusion.value.trim()
+    ElMessage.success('检验报告已成功发布！宠物主移动端与兽医端即刻可见')
+    showReportDrawer.value = false
+  } catch (e) {
+    console.error('提交检验报告失败:', e)
+  } finally {
+    savingReport.value = false
+  }
 }
 
 onMounted(() => {

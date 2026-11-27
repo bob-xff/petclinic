@@ -62,7 +62,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public Result<Void> handleAuthenticationException(AuthenticationException e) {
         log.warn("认证失败: {}", e.getMessage());
-        return Result.fail(ErrorCode.UNAUTHORIZED.getCode(), "认证失败: " + e.getMessage());
+        return Result.fail(ErrorCode.UNAUTHORIZED.getCode(), "认证失败，请重新登录");
     }
 
     /**
@@ -76,12 +76,12 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * 兜底未知异常
+     * 兜底未知异常 (不在响应中回显底层堆栈或内部异常信息)
      */
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<Void> handleException(Exception e) {
         log.error("系统运行发生未知异常: ", e);
-        return Result.fail(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "服务器繁忙，请稍后再试: " + e.getMessage());
+        return Result.fail(ErrorCode.INTERNAL_SERVER_ERROR.getCode(), "服务器繁忙，请稍后再试");
     }
 }

@@ -1,9 +1,12 @@
 package com.petclinic.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.petclinic.common.BusinessException;
+import com.petclinic.common.ErrorCode;
 import com.petclinic.common.PageResult;
 import com.petclinic.common.Result;
 import com.petclinic.entity.SysNotification;
+import com.petclinic.security.SecurityUtils;
 import com.petclinic.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,60 +28,58 @@ public class NotificationController {
 
     private final NotificationService notificationService;
 
-    /**
-     * 获取用户所有站内通知列表
-     */
+    private Long resolveEffectiveUserId(Long requestedUserId) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        if (SecurityUtils.isOwner() || requestedUserId == null) {
+            if (currentUserId == null) {
+                throw new BusinessException(ErrorCode.UNAUTHORIZED);
+            }
+            return currentUserId;
+        }
+        return requestedUserId;
+    }
+
     @GetMapping(value = {"", "/my"})
     public Result<PageResult<SysNotification>> getUserNotifications(
             @RequestParam(required = false) Long userId,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize) {
-        if (userId == null) {
-            userId = 1L;
-        }
-        IPage<SysNotification> page = notificationService.getUserNotificationPage(userId, pageNum, pageSize);
+        Long effectiveUserId = resolveEffectiveUserId(userId);
+        IPage<SysNotification> page = notificationService.getUserNotificationPage(effectiveUserId, pageNum, pageSize);
         return Result.ok(PageResult.of(page));
     }
 
-    /**
-     * 获取未读消息数量
-     */
     @GetMapping("/unread-count")
     public Result<Integer> getUnreadCount(@RequestParam(required = false) Long userId) {
-        if (userId == null) {
-            userId = 1L;
-        }
-        List<SysNotification> unreadList = notificationService.getUnreadList(userId);
+        Long effectiveUserId = resolveEffectiveUserId(userId);
+        List<SysNotification> unreadList = notificationService.getUnreadList(effectiveUserId);
         return Result.ok(unreadList != null ? unreadList.size() : 0);
     }
 
-    /**
-     * 获取未读消息列表
-     */
     @GetMapping("/unread")
     public Result<List<SysNotification>> getUnreadNotifications(@RequestParam(required = false) Long userId) {
-        if (userId == null) {
-            userId = 1L;
-        }
-        List<SysNotification> unreadList = notificationService.getUnreadList(userId);
+        Long effectiveUserId = resolveEffectiveUserId(userId);
+        List<SysNotification> unreadList = notificationService.getUnreadList(effectiveUserId);
         return Result.ok(unreadList);
     }
 
-    /**
-     * 标记单条通知为已读
-     */
-    @PutMapping("/{id}/read")
+    @PutMapping("/{id:\\d+}/read")
     public Result<Boolean> markAsRead(@PathVariable Long id) {
+        SysNotification notif = notificationService.getById(id);
+        if (notif != null && SecurityUtils.isOwner()) {
+            Long currentUserId = SecurityUtils.getCurrentUserId();
+            if (currentUserId == null || !currentUserId.equals(notif.getUserId())) {
+                throw new BusinessException(ErrorCode.FORBIDDEN);
+            }
+        }
         boolean marked = notificationService.markRead(id);
         return Result.ok("已标记为已读", marked);
     }
 
-    /**
-     * 批量将用户所有消息置为已读
-     */
     @PutMapping("/read-all")
-    public Result<Boolean> markAllAsRead(@RequestParam Long userId) {
-        boolean marked = notificationService.markAllRead(userId);
+    public Result<Boolean> markAllAsRead(@RequestParam(required = false) Long userId) {
+        Long effectiveUserId = resolveEffectiveUserId(userId);
+        boolean marked = notificationService.markAllRead(effectiveUserId);
         return Result.ok("全部消息已标记为已读", marked);
     }
 }

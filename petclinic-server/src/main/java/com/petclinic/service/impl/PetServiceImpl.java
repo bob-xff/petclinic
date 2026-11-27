@@ -33,8 +33,16 @@ public class PetServiceImpl extends ServiceImpl<PetInfoMapper, PetInfo> implemen
 
     @Override
     public IPage<PetInfo> getPetPage(int pageNum, int pageSize, String keyword) {
+        return getOwnerPetPage(null, pageNum, pageSize, keyword);
+    }
+
+    @Override
+    public IPage<PetInfo> getOwnerPetPage(Long ownerId, int pageNum, int pageSize, String keyword) {
         Page<PetInfo> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<PetInfo> query = new LambdaQueryWrapper<>();
+        if (ownerId != null) {
+            query.eq(PetInfo::getOwnerId, ownerId);
+        }
         if (StrUtil.isNotBlank(keyword)) {
             query.and(w -> w.like(PetInfo::getName, keyword)
                     .or().like(PetInfo::getBreed, keyword)

@@ -3,18 +3,22 @@ package com.petclinic.controller;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.petclinic.common.BusinessException;
+import com.petclinic.common.ErrorCode;
 import com.petclinic.common.PageResult;
 import com.petclinic.common.Result;
 import com.petclinic.dto.AppointmentCreateRequest;
 import com.petclinic.entity.ClinicAppointment;
 import com.petclinic.entity.ClinicQueueTicket;
+import com.petclinic.mapper.PetOwnerMapper;
+import com.petclinic.security.SecurityUtils;
 import com.petclinic.service.AppointmentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -30,49 +34,53 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppointmentController {
 
     private final AppointmentService appointmentService;
+    private final PetOwnerMapper petOwnerMapper;
 
-    /**
-     * 创建预约挂号单 (规则1: 占用号源)
-     */
     @PostMapping
+    @PreAuthorize("hasAnyRole('OWNER', 'NURSE', 'ADMIN')")
     public Result<ClinicAppointment> createAppointment(@Valid @RequestBody AppointmentCreateRequest request) {
+        if (SecurityUtils.isOwner()) {
+            request.setOwnerId(SecurityUtils.resolveCurrentOwnerId(petOwnerMapper));
+        }
         ClinicAppointment appointment = appointmentService.createAppointment(request);
         return Result.ok("预约挂号成功", appointment);
     }
 
-    /**
-     * 现场加号/现场发号 (PC端前台接待)
-     */
     @PostMapping("/walk-in")
+    @PreAuthorize("hasAnyRole('NURSE', 'ADMIN')")
     public Result<ClinicAppointment> createWalkInAppointment(@Valid @RequestBody AppointmentCreateRequest request) {
         ClinicAppointment appointment = appointmentService.createAppointment(request);
         return Result.ok("现场加号登记成功", appointment);
     }
 
-    /**
-     * 取消挂号单 (规则2: 提前 2 小时允许免费取消，兼容 PUT 与 POST)
-     */
     @RequestMapping(value = "/{id:\\d+}/cancel", method = {RequestMethod.PUT, RequestMethod.POST})
+    @PreAuthorize("hasAnyRole('OWNER', 'NURSE', 'ADMIN')")
     public Result<Boolean> cancelAppointment(
             @PathVariable Long id,
             @RequestParam(defaultValue = "用户主动取消") String reason) {
+        ClinicAppointment existing = appointmentService.getById(id);
+        if (existing == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "预约单不存在");
+        }
+        SecurityUtils.assertOwnerOrStaff(existing.getOwnerId(), petOwnerMapper);
         boolean cancelled = appointmentService.cancelAppointment(id, reason);
         return Result.ok("预约已取消", cancelled);
     }
 
-    /**
-     * 前台或扫码签到取号 (规则3: 就诊前30分钟开放签到，生成排队票，兼容 PUT 与 POST)
-     */
     @RequestMapping(value = "/{id:\\d+}/check-in", method = {RequestMethod.PUT, RequestMethod.POST})
+    @PreAuthorize("hasAnyRole('OWNER', 'NURSE', 'ADMIN')")
     public Result<ClinicQueueTicket> checkIn(@PathVariable Long id) {
+        ClinicAppointment existing = appointmentService.getById(id);
+        if (existing == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "预约单不存在");
+        }
+        SecurityUtils.assertOwnerOrStaff(existing.getOwnerId(), petOwnerMapper);
         ClinicQueueTicket ticket = appointmentService.checkIn(id);
         return Result.ok("签到成功，已进入排队队列", ticket);
     }
 
-    /**
-     * 预约码检索 (签到台扫码/核销码快速查询)
-     */
     @GetMapping("/code/{appointCode}")
+    @PreAuthorize("hasAnyRole('NURSE', 'DOCTOR', 'ADMIN')")
     public Result<ClinicAppointment> getAppointmentByCode(@PathVariable String appointCode) {
         ClinicAppointment appointment = appointmentService.getOne(
                 new LambdaQueryWrapper<ClinicAppointment>().eq(ClinicAppointment::getAppointNo, appointCode)
@@ -81,10 +89,8 @@ public class AppointmentController {
         return Result.ok(appointment);
     }
 
-    /**
-     * 分页查询预约记录 (兼容 /page, /list 与直接路径)
-     */
     @GetMapping({"", "/page", "/list"})
+    @PreAuthorize("hasAnyRole('NURSE', 'DOCTOR', 'ADMIN')")
     public Result<PageResult<ClinicAppointment>> listAppointments(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -105,26 +111,24 @@ public class AppointmentController {
         wrapper.orderByDesc(ClinicAppointment::getAppointDate);
         IPage<ClinicAppointment> resultPage = appointmentService.page(page, wrapper);
         if (resultPage.getRecords() != null) {
-            resultPage.getRecords().forEach(appointmentService::enrichDetails);
+            appointmentService.enrichDetailsBatch(resultPage.getRecords());
         }
         return Result.ok(PageResult.of(resultPage));
     }
 
-    /**
-     * 查询我的挂号预约记录 (H5 宠主端)
-     */
     @GetMapping("/my")
     public Result<PageResult<ClinicAppointment>> getMyAppointments(
             @RequestParam(required = false) Long ownerId,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize) {
-        IPage<ClinicAppointment> page = appointmentService.getMyAppointments(ownerId, pageNum, pageSize);
+        Long effectiveOwnerId = ownerId;
+        if (SecurityUtils.isOwner() || effectiveOwnerId == null) {
+            effectiveOwnerId = SecurityUtils.resolveCurrentOwnerId(petOwnerMapper);
+        }
+        IPage<ClinicAppointment> page = appointmentService.getMyAppointments(effectiveOwnerId, pageNum, pageSize);
         return Result.ok(PageResult.of(page));
     }
 
-    /**
-     * 查询未来7天可预约日期列表
-     */
     @GetMapping("/available-dates")
     public Result<java.util.List<String>> getAvailableDates() {
         java.util.List<String> dates = new java.util.ArrayList<>();
@@ -135,13 +139,13 @@ public class AppointmentController {
         return Result.ok(dates);
     }
 
-    /**
-     * 查询预约详情
-     */
     @GetMapping("/{id:\\d+}")
     public Result<ClinicAppointment> getAppointmentById(@PathVariable Long id) {
         ClinicAppointment appointment = appointmentService.getById(id);
-        appointmentService.enrichDetails(appointment);
+        if (appointment != null) {
+            SecurityUtils.assertOwnerOrStaff(appointment.getOwnerId(), petOwnerMapper);
+            appointmentService.enrichDetails(appointment);
+        }
         return Result.ok(appointment);
     }
 }

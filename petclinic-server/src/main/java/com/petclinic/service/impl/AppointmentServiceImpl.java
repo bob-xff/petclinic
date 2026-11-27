@@ -1,9 +1,9 @@
 package com.petclinic.service.impl;
 
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -40,6 +40,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 门诊预约挂号服务实现
@@ -48,6 +56,8 @@ import java.time.format.DateTimeFormatter;
 @Service
 @RequiredArgsConstructor
 public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper, ClinicAppointment> implements AppointmentService {
+
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
     private final ScheduleService scheduleService;
     private final OwnerService ownerService;
@@ -59,6 +69,19 @@ public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper,
     private final SysUserMapper sysUserMapper;
     private final ClinicDoctorMapper clinicDoctorMapper;
     private final ClinicDeptMapper clinicDeptMapper;
+
+    private LocalDateTime parseAppointStartDateTime(LocalDate appointDate, String timeSlot) {
+        if (appointDate == null || StrUtil.isBlank(timeSlot)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "预约日期或时段缺失，无法校验时间规则");
+        }
+        try {
+            String slotStart = timeSlot.split("-")[0].trim();
+            LocalTime slotTime = LocalTime.parse(slotStart, TIME_FMT);
+            return LocalDateTime.of(appointDate, slotTime);
+        } catch (DateTimeParseException | ArrayIndexOutOfBoundsException e) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "预约时段格式非法: " + timeSlot);
+        }
+    }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -85,7 +108,7 @@ public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper,
         }
 
         // 4. 保存预约单记录
-        String dateStr = request.getAppointDate().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String dateStr = request.getAppointDate().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
         String appointNo = "APT" + dateStr + RandomUtil.randomNumbers(4);
         ClinicAppointment appointment = ClinicAppointment.builder()
                 .appointNo(appointNo)
@@ -129,17 +152,10 @@ public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper,
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前预约状态不支持取消");
         }
 
-        // 检查距就诊时间是否 >= 2 小时 (规则2)
-        try {
-            String slotStart = appointment.getTimeSlot().split("-")[0].trim();
-            LocalTime slotTime = LocalTime.parse(slotStart, DateTimeFormatter.ofPattern("HH:mm"));
-            LocalDateTime appointDateTime = LocalDateTime.of(appointment.getAppointDate(), slotTime);
-            if (LocalDateTime.now().plusHours(2).isAfter(appointDateTime)) {
-                throw new BusinessException(ErrorCode.CANCEL_DEADLINE_PASSED);
-            }
-        } catch (Exception e) {
-            if (e instanceof BusinessException) throw e;
-            log.warn("解析预约时段异常，默认允许取消: {}", appointment.getTimeSlot());
+        // 严格解析预约时段，检查距就诊时间是否 >= 2 小时 (规则2)
+        LocalDateTime appointDateTime = parseAppointStartDateTime(appointment.getAppointDate(), appointment.getTimeSlot());
+        if (LocalDateTime.now().plusHours(2).isAfter(appointDateTime)) {
+            throw new BusinessException(ErrorCode.CANCEL_DEADLINE_PASSED);
         }
 
         // 更新预约状态
@@ -151,7 +167,7 @@ public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper,
         scheduleService.releaseSlotCapacity(appointment.getScheduleId());
 
         // 更新就诊单状态为已取消
-        clinicVisitMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ClinicVisit>()
+        clinicVisitMapper.update(null, new LambdaUpdateWrapper<ClinicVisit>()
                 .set(ClinicVisit::getStatus, StatusConstant.Visit.CANCELLED)
                 .eq(ClinicVisit::getAppointmentId, appointmentId));
 
@@ -170,17 +186,10 @@ public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper,
             throw new BusinessException(ErrorCode.BAD_REQUEST, "当前预约单不可签到，当前状态: " + appointment.getStatus());
         }
 
-        // 校验签到时间窗：预约时段前 30 分钟开放 (规则3)
-        try {
-            String slotStart = appointment.getTimeSlot().split("-")[0].trim();
-            LocalTime slotTime = LocalTime.parse(slotStart, DateTimeFormatter.ofPattern("HH:mm"));
-            LocalDateTime appointDateTime = LocalDateTime.of(appointment.getAppointDate(), slotTime);
-            if (LocalDateTime.now().isBefore(appointDateTime.minusMinutes(30))) {
-                throw new BusinessException(ErrorCode.CHECK_IN_NOT_OPEN);
-            }
-        } catch (Exception e) {
-            if (e instanceof BusinessException) throw e;
-            log.warn("解析预约时段异常: {}", appointment.getTimeSlot());
+        // 严格校验签到时间窗：预约时段前 30 分钟开放 (规则3)
+        LocalDateTime appointDateTime = parseAppointStartDateTime(appointment.getAppointDate(), appointment.getTimeSlot());
+        if (LocalDateTime.now().isBefore(appointDateTime.minusMinutes(30))) {
+            throw new BusinessException(ErrorCode.CHECK_IN_NOT_OPEN);
         }
 
         // 更新预约状态为已签到
@@ -192,10 +201,17 @@ public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper,
                 .eq(ClinicVisit::getAppointmentId, appointmentId));
         Long deptId = visit != null && visit.getDeptId() != null ? visit.getDeptId() : 1L;
 
-        // 生成票号 (A001 格式)
+        // 生成防冲突票号 (A001 格式，校验当天不重复)
         Long todayCount = clinicQueueTicketMapper.selectCount(new LambdaQueryWrapper<ClinicQueueTicket>()
                 .ge(ClinicQueueTicket::getCreateTime, LocalDate.now().atStartOfDay()));
-        String ticketNo = String.format("A%03d", todayCount + 1);
+        long seq = todayCount + 1;
+        String ticketNo = String.format("A%03d", seq);
+        while (clinicQueueTicketMapper.selectCount(new LambdaQueryWrapper<ClinicQueueTicket>()
+                .eq(ClinicQueueTicket::getTicketNo, ticketNo)
+                .ge(ClinicQueueTicket::getCreateTime, LocalDate.now().atStartOfDay())) > 0) {
+            seq++;
+            ticketNo = String.format("A%03d", seq);
+        }
 
         // 创建排队票
         ClinicQueueTicket ticket = ClinicQueueTicket.builder()
@@ -227,54 +243,91 @@ public class AppointmentServiceImpl extends ServiceImpl<ClinicAppointmentMapper,
                 .eq(ClinicAppointment::getOwnerId, ownerId)
                 .orderByDesc(ClinicAppointment::getId)
                 .page(page);
-        resultPage.getRecords().forEach(this::enrichDetails);
+        if (resultPage.getRecords() != null) {
+            enrichDetailsBatch(resultPage.getRecords());
+        }
         return resultPage;
     }
 
     @Override
     public void enrichDetails(ClinicAppointment app) {
         if (app == null) return;
-        app.setAppointCode(app.getAppointNo());
-        if (app.getPetId() != null) {
-            PetInfo pet = petInfoMapper.selectById(app.getPetId());
+        enrichDetailsBatch(Collections.singletonList(app));
+    }
+
+    @Override
+    public void enrichDetailsBatch(List<ClinicAppointment> appointments) {
+        if (appointments == null || appointments.isEmpty()) return;
+
+        Set<Long> petIds = appointments.stream().map(ClinicAppointment::getPetId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> ownerIds = appointments.stream().map(ClinicAppointment::getOwnerId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> doctorIds = appointments.stream().map(ClinicAppointment::getDoctorId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> appIds = appointments.stream().map(ClinicAppointment::getId).filter(Objects::nonNull).collect(Collectors.toSet());
+
+        Map<Long, PetInfo> petMap = petIds.isEmpty() ? Collections.emptyMap() :
+                petInfoMapper.selectBatchIds(petIds).stream().collect(Collectors.toMap(PetInfo::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, PetOwner> ownerMap = ownerIds.isEmpty() ? Collections.emptyMap() :
+                petOwnerMapper.selectBatchIds(ownerIds).stream().collect(Collectors.toMap(PetOwner::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, ClinicDoctor> doctorMap = doctorIds.isEmpty() ? Collections.emptyMap() :
+                clinicDoctorMapper.selectBatchIds(doctorIds).stream().collect(Collectors.toMap(ClinicDoctor::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> userIds = new java.util.HashSet<>();
+        ownerMap.values().stream().map(PetOwner::getUserId).filter(Objects::nonNull).forEach(userIds::add);
+        doctorMap.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).forEach(userIds::add);
+
+        Map<Long, SysUser> userMap = userIds.isEmpty() ? Collections.emptyMap() :
+                sysUserMapper.selectBatchIds(userIds).stream().collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> deptIds = doctorMap.values().stream().map(ClinicDoctor::getDeptId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, ClinicDept> deptMap = deptIds.isEmpty() ? Collections.emptyMap() :
+                clinicDeptMapper.selectBatchIds(deptIds).stream().collect(Collectors.toMap(ClinicDept::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, ClinicQueueTicket> ticketMap = appIds.isEmpty() ? Collections.emptyMap() :
+                clinicQueueTicketMapper.selectList(new LambdaQueryWrapper<ClinicQueueTicket>().in(ClinicQueueTicket::getAppointmentId, appIds))
+                        .stream().collect(Collectors.toMap(ClinicQueueTicket::getAppointmentId, Function.identity(), (a, b) -> a));
+
+        for (ClinicAppointment app : appointments) {
+            if (app == null) continue;
+            app.setAppointCode(app.getAppointNo());
+
+            PetInfo pet = petMap.get(app.getPetId());
             if (pet != null) {
                 app.setPetName(pet.getName());
                 app.setSpecies(pet.getSpecies());
                 app.setBreed(pet.getBreed());
             }
-        }
-        if (app.getOwnerId() != null) {
-            PetOwner owner = petOwnerMapper.selectById(app.getOwnerId());
+
+            PetOwner owner = ownerMap.get(app.getOwnerId());
             if (owner != null && owner.getUserId() != null) {
-                SysUser user = sysUserMapper.selectById(owner.getUserId());
+                SysUser user = userMap.get(owner.getUserId());
                 if (user != null) {
                     app.setOwnerName(user.getRealName());
                     app.setOwnerPhone(user.getPhone());
                 }
             }
-        }
-        if (app.getDoctorId() != null) {
-            ClinicDoctor doc = clinicDoctorMapper.selectById(app.getDoctorId());
+
+            ClinicDoctor doc = doctorMap.get(app.getDoctorId());
             if (doc != null) {
                 if (doc.getUserId() != null) {
-                    SysUser u = sysUserMapper.selectById(doc.getUserId());
+                    SysUser u = userMap.get(doc.getUserId());
                     if (u != null) {
                         app.setDoctorName(u.getRealName());
                     }
                 }
                 if (doc.getDeptId() != null) {
-                    ClinicDept dept = clinicDeptMapper.selectById(doc.getDeptId());
+                    ClinicDept dept = deptMap.get(doc.getDeptId());
                     if (dept != null) {
                         app.setDeptName(dept.getDeptName());
                     }
                 }
             }
-        }
-        ClinicQueueTicket ticket = clinicQueueTicketMapper.selectOne(
-                new LambdaQueryWrapper<ClinicQueueTicket>().eq(ClinicQueueTicket::getAppointmentId, app.getId())
-        );
-        if (ticket != null) {
-            app.setTicketNumber(ticket.getTicketNumber());
+
+            ClinicQueueTicket ticket = ticketMap.get(app.getId());
+            if (ticket != null) {
+                app.setTicketNumber(ticket.getTicketNumber());
+            }
         }
     }
 }

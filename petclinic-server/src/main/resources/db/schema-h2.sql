@@ -569,15 +569,15 @@ INSERT INTO `clinic_dept` (`id`, `dept_name`, `dept_type`, `room_number`, `descr
 -- 6.3 系统账号种子数据 (sys_user)
 -- 包含 4 类角色: 管理员、前台护士、3名科室兽医师、1名演示宠物主
 -- 初始测试密码统一为: 123456
--- BCrypt哈希值: $2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2
+-- BCrypt哈希值: $2a$10$BJtfqzZ9RuJ2TPr2vnPcxODrVgTXbVI55zcbLDAw5KIGjBW79.Wr.
 -- ------------------------------------------------------------------------------
 INSERT INTO `sys_user` (`id`, `username`, `password`, `real_name`, `phone`, `avatar`, `role`, `status`, `last_login_time`) VALUES
-(1, 'admin', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '张宏远 (院长)', '13800000001', 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin', 'ADMIN', 1, '2026-11-17 08:30:00'),
-(2, 'nurse01', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '李婷婷 (前台分诊)', '13800000002', 'https://api.dicebear.com/7.x/avataaars/svg?seed=nurse01', 'NURSE', 1, '2026-11-17 08:35:00'),
-(3, 'doc_internal', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '赵建华 (内科医生)', '13800000003', 'https://api.dicebear.com/7.x/avataaars/svg?seed=doc_internal', 'DOCTOR', 1, '2026-11-17 08:40:00'),
-(4, 'doc_surgery', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '钱学森 (外科医生)', '13800000004', 'https://api.dicebear.com/7.x/avataaars/svg?seed=doc_surgery', 'DOCTOR', 1, '2026-11-17 08:42:00'),
-(5, 'doc_vaccine', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '孙思怡 (保健医生)', '13800000005', 'https://api.dicebear.com/7.x/avataaars/svg?seed=doc_vaccine', 'DOCTOR', 1, '2026-11-17 08:45:00'),
-(6, 'owner01', '$2a$10$7JB720yubVSZvUI0rEqK/.VqGOZTH.ulu33dHOiBE8ByOhJIrdAu2', '周小敏 (宠主)', '13800000006', 'https://api.dicebear.com/7.x/avataaars/svg?seed=owner01', 'OWNER', 1, '2026-11-17 09:00:00');
+(1, 'admin', '$2a$10$BJtfqzZ9RuJ2TPr2vnPcxODrVgTXbVI55zcbLDAw5KIGjBW79.Wr.', '张宏远 (院长)', '13800000001', 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin', 'ADMIN', 1, '2026-11-17 08:30:00'),
+(2, 'nurse01', '$2a$10$BJtfqzZ9RuJ2TPr2vnPcxODrVgTXbVI55zcbLDAw5KIGjBW79.Wr.', '李婷婷 (前台分诊)', '13800000002', 'https://api.dicebear.com/7.x/avataaars/svg?seed=nurse01', 'NURSE', 1, '2026-11-17 08:35:00'),
+(3, 'doc_internal', '$2a$10$BJtfqzZ9RuJ2TPr2vnPcxODrVgTXbVI55zcbLDAw5KIGjBW79.Wr.', '赵建华 (内科医生)', '13800000003', 'https://api.dicebear.com/7.x/avataaars/svg?seed=doc_internal', 'DOCTOR', 1, '2026-11-17 08:40:00'),
+(4, 'doc_surgery', '$2a$10$BJtfqzZ9RuJ2TPr2vnPcxODrVgTXbVI55zcbLDAw5KIGjBW79.Wr.', '钱学森 (外科医生)', '13800000004', 'https://api.dicebear.com/7.x/avataaars/svg?seed=doc_surgery', 'DOCTOR', 1, '2026-11-17 08:42:00'),
+(5, 'doc_vaccine', '$2a$10$BJtfqzZ9RuJ2TPr2vnPcxODrVgTXbVI55zcbLDAw5KIGjBW79.Wr.', '孙思怡 (保健医生)', '13800000005', 'https://api.dicebear.com/7.x/avataaars/svg?seed=doc_vaccine', 'DOCTOR', 1, '2026-11-17 08:45:00'),
+(6, 'owner01', '$2a$10$BJtfqzZ9RuJ2TPr2vnPcxODrVgTXbVI55zcbLDAw5KIGjBW79.Wr.', '周小敏 (宠主)', '13800000006', 'https://api.dicebear.com/7.x/avataaars/svg?seed=owner01', 'OWNER', 1, '2026-11-17 09:00:00');
 
 -- ------------------------------------------------------------------------------
 -- 6.4 门诊医生执业档案种子数据 (clinic_doctor)

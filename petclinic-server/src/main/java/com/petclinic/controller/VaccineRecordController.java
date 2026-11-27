@@ -3,9 +3,15 @@ package com.petclinic.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.petclinic.common.PageResult;
 import com.petclinic.common.Result;
+import com.petclinic.entity.PetInfo;
 import com.petclinic.entity.PetVaccineRecord;
+import com.petclinic.mapper.PetInfoMapper;
+import com.petclinic.mapper.PetOwnerMapper;
+import com.petclinic.security.SecurityUtils;
 import com.petclinic.service.VaccineRecordService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,24 +36,42 @@ import java.util.Map;
 public class VaccineRecordController {
 
     private final VaccineRecordService vaccineRecordService;
+    private final PetInfoMapper petInfoMapper;
+    private final PetOwnerMapper petOwnerMapper;
 
-    /**
-     * 新增接种或驱虫记录 (自动根据程序模板推算下针日期)
-     */
     @PostMapping(value = {"", "/records"})
-    public Result<PetVaccineRecord> addVaccineRecord(@RequestBody PetVaccineRecord record) {
+    @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
+    public Result<PetVaccineRecord> addVaccineRecord(@Valid @RequestBody PetVaccineRecord record) {
         PetVaccineRecord saved = vaccineRecordService.addVaccineRecord(record);
         return Result.ok("免疫接种记录录入成功", saved);
     }
 
-    /**
-     * 分页/列表查询疫苗接种记录 (兼容 /page, /list, /records)
-     */
     @GetMapping(value = {"", "/records", "/page", "/list"})
     public Result<PageResult<PetVaccineRecord>> listVaccineRecords(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) Long petId) {
+        if (SecurityUtils.isOwner()) {
+            Long ownerId = SecurityUtils.resolveCurrentOwnerId(petOwnerMapper);
+            if (petId != null) {
+                PetInfo pet = petInfoMapper.selectById(petId);
+                SecurityUtils.assertOwnerOrStaff(pet != null ? pet.getOwnerId() : null, petOwnerMapper);
+            } else {
+                List<PetInfo> myPets = petInfoMapper.selectList(
+                        new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<PetInfo>()
+                                .eq(PetInfo::getOwnerId, ownerId)
+                );
+                if (myPets.isEmpty()) {
+                    return Result.ok(PageResult.of(new Page<>(pageNum, pageSize)));
+                }
+                List<Long> petIds = myPets.stream().map(PetInfo::getId).toList();
+                var page = vaccineRecordService.lambdaQuery()
+                        .in(PetVaccineRecord::getPetId, petIds)
+                        .orderByDesc(PetVaccineRecord::getInoculateDate)
+                        .page(new Page<>(pageNum, pageSize));
+                return Result.ok(PageResult.of(page));
+            }
+        }
         var query = vaccineRecordService.lambdaQuery();
         if (petId != null) {
             query.eq(PetVaccineRecord::getPetId, petId);
@@ -56,17 +80,11 @@ public class VaccineRecordController {
         return Result.ok(PageResult.of(page));
     }
 
-    /**
-     * 获取系统内置疫苗程序模板
-     */
     @GetMapping("/templates")
     public Result<List<Map<String, Object>>> getVaccineTemplates() {
         return Result.ok(Collections.emptyList());
     }
 
-    /**
-     * 根据上次接种推算下一针日期 (规则8)
-     */
     @PostMapping("/calculate-next")
     public Result<LocalDate> calculateNextDueDate(@RequestBody Map<String, Object> params) {
         String vaccineType = (String) params.get("vaccineType");
@@ -76,63 +94,66 @@ public class VaccineRecordController {
         return Result.ok(nextDate);
     }
 
-    /**
-     * 获取未来7天内即将到期的疫苗提醒预警列表 (规则8)
-     */
     @GetMapping("/reminders")
     public Result<List<PetVaccineRecord>> getVaccineReminders(
             @RequestParam(defaultValue = "7") int advanceDays) {
         LocalDate now = LocalDate.now();
         LocalDate target = now.plusDays(advanceDays);
-        List<PetVaccineRecord> upcoming = vaccineRecordService.lambdaQuery()
+        var query = vaccineRecordService.lambdaQuery()
                 .isNotNull(PetVaccineRecord::getNextDueDate)
                 .ge(PetVaccineRecord::getNextDueDate, now)
-                .le(PetVaccineRecord::getNextDueDate, target)
-                .list();
-        return Result.ok(upcoming);
+                .le(PetVaccineRecord::getNextDueDate, target);
+        if (SecurityUtils.isOwner()) {
+            Long ownerId = SecurityUtils.resolveCurrentOwnerId(petOwnerMapper);
+            List<Long> petIds = petInfoMapper.selectList(
+                    new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<PetInfo>()
+                            .eq(PetInfo::getOwnerId, ownerId)
+            ).stream().map(PetInfo::getId).toList();
+            if (petIds.isEmpty()) {
+                return Result.ok(Collections.emptyList());
+            }
+            query.in(PetVaccineRecord::getPetId, petIds);
+        }
+        return Result.ok(query.list());
     }
 
-    /**
-     * 根据宠物 ID 获取其电子疫苗本流水 (H5 移动端查看)
-     */
     @GetMapping("/pet/{petId:\\d+}")
     public Result<List<PetVaccineRecord>> getVaccineRecordsByPetId(@PathVariable Long petId) {
+        if (SecurityUtils.isOwner()) {
+            PetInfo pet = petInfoMapper.selectById(petId);
+            SecurityUtils.assertOwnerOrStaff(pet != null ? pet.getOwnerId() : null, petOwnerMapper);
+        }
         List<PetVaccineRecord> records = vaccineRecordService.getByPetId(petId);
         return Result.ok(records);
     }
 
-    /**
-     * 查询疫苗记录详情 (限定正则防截胡)
-     */
     @GetMapping("/{id:\\d+}")
     public Result<PetVaccineRecord> getVaccineRecordById(@PathVariable Long id) {
         PetVaccineRecord record = vaccineRecordService.getById(id);
+        if (record != null && SecurityUtils.isOwner()) {
+            PetInfo pet = petInfoMapper.selectById(record.getPetId());
+            SecurityUtils.assertOwnerOrStaff(pet != null ? pet.getOwnerId() : null, petOwnerMapper);
+        }
         return Result.ok(record);
     }
 
-    /**
-     * 修改免疫记录
-     */
     @PutMapping("/{id:\\d+}")
-    public Result<Boolean> updateVaccineRecord(@PathVariable Long id, @RequestBody PetVaccineRecord record) {
+    @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
+    public Result<Boolean> updateVaccineRecord(@PathVariable Long id, @Valid @RequestBody PetVaccineRecord record) {
         record.setId(id);
         boolean updated = vaccineRecordService.updateById(record);
         return Result.ok(updated);
     }
 
-    /**
-     * 删除免疫记录
-     */
     @DeleteMapping("/{id:\\d+}")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
     public Result<Boolean> deleteVaccineRecord(@PathVariable Long id) {
         boolean removed = vaccineRecordService.removeById(id);
         return Result.ok(removed);
     }
 
-    /**
-     * 手动触发扫描提前到期的疫苗并发送站内提醒 (规则8: 提前 7 天)
-     */
     @PostMapping("/scan-reminders")
+    @PreAuthorize("hasAnyRole('NURSE', 'DOCTOR', 'ADMIN')")
     public Result<Integer> triggerRemindScan(@RequestParam(defaultValue = "7") int advanceDays) {
         int count = vaccineRecordService.scanAndSendUpcomingReminders(advanceDays);
         return Result.ok("疫苗到期提醒扫描完成，推送条数: " + count, count);

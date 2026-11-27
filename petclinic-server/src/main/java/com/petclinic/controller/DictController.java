@@ -3,7 +3,9 @@ package com.petclinic.controller;
 import com.petclinic.common.Result;
 import com.petclinic.entity.SysDict;
 import com.petclinic.service.DictService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,55 +27,40 @@ public class DictController {
 
     private final DictService dictService;
 
-    /**
-     * 根据字典类型获取有效字典项列表 (科室类型/检查项目/药品分类/疫苗模板等)
-     */
     @GetMapping("/type/{dictType}")
     public Result<List<SysDict>> getByDictType(@PathVariable String dictType) {
         List<SysDict> list = dictService.getByDictType(dictType);
         return Result.ok(list);
     }
 
-    /**
-     * 查询所有字典列表 (兼容 /list 和 /list-all)
-     */
     @GetMapping({"", "/list", "/list-all"})
     public Result<List<SysDict>> listAllDicts() {
         List<SysDict> list = dictService.list();
         return Result.ok(list);
     }
 
-    /**
-     * 新增字典项
-     */
     @PostMapping
-    public Result<Boolean> createDict(@RequestBody SysDict dict) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> createDict(@Valid @RequestBody SysDict dict) {
         boolean saved = dictService.save(dict);
         return Result.ok(saved);
     }
 
-    /**
-     * 修改字典项
-     */
     @PutMapping("/{id:\\d+}")
-    public Result<Boolean> updateDict(@PathVariable Long id, @RequestBody SysDict dict) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> updateDict(@PathVariable Long id, @Valid @RequestBody SysDict dict) {
         dict.setId(id);
         boolean updated = dictService.updateById(dict);
         return Result.ok(updated);
     }
 
-    /**
-     * 删除字典项
-     */
     @DeleteMapping("/{id:\\d+}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Boolean> deleteDict(@PathVariable Long id) {
         boolean removed = dictService.removeById(id);
         return Result.ok(removed);
     }
 
-    /**
-     * 药品字典列表
-     */
     @GetMapping("/drugs")
     public Result<List<SysDict>> listDrugs() {
         List<SysDict> list = dictService.lambdaQuery()
@@ -86,11 +73,9 @@ public class DictController {
         return Result.ok(list);
     }
 
-    /**
-     * 新增药品字典
-     */
     @PostMapping("/drugs")
-    public Result<Boolean> createDrug(@RequestBody SysDict dict) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> createDrug(@Valid @RequestBody SysDict dict) {
         if (dict.getDictType() == null) {
             dict.setDictType("drug_catalog");
         }
@@ -98,20 +83,16 @@ public class DictController {
         return Result.ok(saved);
     }
 
-    /**
-     * 修改药品字典
-     */
     @PutMapping("/drugs/{id:\\d+}")
-    public Result<Boolean> updateDrug(@PathVariable Long id, @RequestBody SysDict dict) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> updateDrug(@PathVariable Long id, @Valid @RequestBody SysDict dict) {
         dict.setId(id);
         boolean updated = dictService.updateById(dict);
         return Result.ok(updated);
     }
 
-    /**
-     * 删除药品字典
-     */
     @DeleteMapping("/drugs/{id:\\d+}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Boolean> deleteDrug(@PathVariable Long id) {
         boolean removed = dictService.removeById(id);
         return Result.ok(removed);

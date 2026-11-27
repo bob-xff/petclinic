@@ -25,20 +25,15 @@ export const useUserStore = defineStore('user', {
     async login(loginForm) {
       try {
         const res = await authApi.login(loginForm)
-        // res 格式通常包含 token 与 userInfo
-        const token = res.token || res.accessToken || res
-        const user = res.userInfo || res.user || {
-          id: 1,
-          username: loginForm.username,
-          realName: '林小姐',
-          phone: loginForm.username || '13800138000',
-          role: 'owner',
-          missedCount: 0
+        const token = res?.token || res?.accessToken
+        if (typeof token !== 'string' || !token.trim()) {
+          throw new Error('登录响应未返回有效的认证令牌')
         }
+        const user = res.userInfo || res
 
-        this.token = typeof token === 'string' ? token : 'mock_jwt_token_' + Date.now()
+        this.token = token
         this.userInfo = user
-        this.missedCount = user.missedCount || 0
+        this.missedCount = user?.missedCount || 0
         this.isLocked = this.missedCount >= 2
 
         uni.setStorageSync('petclinic_token', this.token)
@@ -137,10 +132,13 @@ export const useUserStore = defineStore('user', {
     async checkLogin() {
       const storedToken = uni.getStorageSync('petclinic_token')
       const storedUser = uni.getStorageSync('petclinic_user')
-      if (storedToken) {
+      if (storedToken && !String(storedToken).startsWith('mock_jwt_token_')) {
         this.token = storedToken
-        this.userInfo = storedUser || { username: 'owner_demo', realName: '宠主林女士', role: 'owner' }
+        this.userInfo = storedUser || null
         await this.fetchPets()
+      } else if (storedToken) {
+        uni.removeStorageSync('petclinic_token')
+        uni.removeStorageSync('petclinic_user')
       }
     }
   }

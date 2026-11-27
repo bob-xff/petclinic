@@ -4,8 +4,11 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.petclinic.common.PageResult;
 import com.petclinic.common.Result;
 import com.petclinic.entity.ClinicVisit;
+import com.petclinic.mapper.PetOwnerMapper;
+import com.petclinic.security.SecurityUtils;
 import com.petclinic.service.VisitService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,11 +29,10 @@ import java.util.Map;
 public class VisitController {
 
     private final VisitService visitService;
+    private final PetOwnerMapper petOwnerMapper;
 
-    /**
-     * 分页查询就诊记录 (兼容 /page, /list 与直接路径)
-     */
     @GetMapping({"", "/page", "/list"})
+    @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
     public Result<PageResult<ClinicVisit>> listVisits(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
@@ -47,10 +49,8 @@ public class VisitController {
         return Result.ok(PageResult.of(page));
     }
 
-    /**
-     * 今日就诊概览统计
-     */
     @GetMapping("/today-stats")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
     public Result<Map<String, Object>> getTodayStats() {
         Map<String, Object> stats = new HashMap<>();
         long total = visitService.count();
@@ -68,10 +68,8 @@ public class VisitController {
         return Result.ok(stats);
     }
 
-    /**
-     * 医生开始接诊 (状态流转至 consulting)
-     */
     @RequestMapping(value = {"/{id:\\d+}/start", "/{id:\\d+}/start-consulting"}, method = {RequestMethod.POST, RequestMethod.PUT})
+    @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
     public Result<Boolean> startConsulting(
             @PathVariable Long id,
             @RequestParam(required = false) Long doctorId) {
@@ -82,39 +80,33 @@ public class VisitController {
         return Result.ok("开始接诊", started);
     }
 
-    /**
-     * 门诊接诊完毕开出处方 (状态流转至 to_pay 先诊后付)
-     */
     @RequestMapping(value = {"/{id:\\d+}/finish", "/{id:\\d+}/finish-consulting"}, method = {RequestMethod.POST, RequestMethod.PUT})
+    @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
     public Result<Boolean> finishConsulting(@PathVariable Long id) {
         boolean finished = visitService.finishConsulting(id);
         return Result.ok("接诊已完成，请前往缴费", finished);
     }
 
-    /**
-     * 缴费完成后诊次闭环归档 (状态流转至 finished)
-     */
     @PostMapping("/{id:\\d+}/complete")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
     public Result<Boolean> completeVisit(@PathVariable Long id) {
         boolean completed = visitService.completeVisit(id);
         return Result.ok("就诊全流程已顺利完成", completed);
     }
 
-    /**
-     * 爽约标记
-     */
     @PostMapping("/{id:\\d+}/missed")
+    @PreAuthorize("hasAnyRole('NURSE', 'DOCTOR', 'ADMIN')")
     public Result<Boolean> markMissed(@PathVariable Long id) {
         boolean missed = visitService.markMissed(id);
         return Result.ok("已标记为爽约", missed);
     }
 
-    /**
-     * 获取就诊单当前状态详情
-     */
     @GetMapping("/{id:\\d+}")
     public Result<ClinicVisit> getVisitById(@PathVariable Long id) {
         ClinicVisit visit = visitService.getById(id);
+        if (visit != null) {
+            SecurityUtils.assertOwnerOrStaff(visit.getOwnerId(), petOwnerMapper);
+        }
         return Result.ok(visit);
     }
 }

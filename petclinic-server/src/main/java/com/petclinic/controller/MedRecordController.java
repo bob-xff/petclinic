@@ -1,15 +1,24 @@
 package com.petclinic.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.petclinic.common.BusinessException;
+import com.petclinic.common.ErrorCode;
 import com.petclinic.common.PageResult;
 import com.petclinic.common.Result;
 import com.petclinic.dto.MedRecordCreateRequest;
 import com.petclinic.dto.MedRecordLogRequest;
+import com.petclinic.entity.ClinicVisit;
 import com.petclinic.entity.MedRecord;
 import com.petclinic.entity.MedRecordLog;
+import com.petclinic.entity.PetInfo;
+import com.petclinic.mapper.ClinicVisitMapper;
+import com.petclinic.mapper.PetInfoMapper;
+import com.petclinic.mapper.PetOwnerMapper;
+import com.petclinic.security.SecurityUtils;
 import com.petclinic.service.MedRecordService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,29 +38,29 @@ import java.util.List;
 public class MedRecordController {
 
     private final MedRecordService medRecordService;
+    private final PetInfoMapper petInfoMapper;
+    private final PetOwnerMapper petOwnerMapper;
+    private final ClinicVisitMapper clinicVisitMapper;
 
-    /**
-     * 暂存病历草稿
-     */
     @PostMapping("/draft")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
     public Result<MedRecord> saveDraft(@RequestBody MedRecordCreateRequest request) {
+        if (request.getVisitId() == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "就诊ID不能为空");
+        }
         MedRecord record = medRecordService.saveDraft(request);
         return Result.ok("病历草稿保存成功", record);
     }
 
-    /**
-     * 正式提交病历 (规则6: 主诉、诊断、体重必填，提交后锁定不可直接修改)
-     */
     @PostMapping(value = {"/submit", ""})
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
     public Result<MedRecord> submitRecord(@Valid @RequestBody MedRecordCreateRequest request) {
         MedRecord record = medRecordService.submitRecord(request);
         return Result.ok("病历正式提交归档成功", record);
     }
 
-    /**
-     * 病历质控追加修改记录 (规则6: 提交后只能追加修正日志)
-     */
     @PostMapping(value = {"/append-log", "/{recordId:\\d+}/logs"})
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
     public Result<MedRecordLog> appendLog(
             @PathVariable(required = false) Long recordId,
             @Valid @RequestBody MedRecordLogRequest request) {
@@ -62,43 +71,47 @@ public class MedRecordController {
         return Result.ok("病历修正日志追加成功", log);
     }
 
-    /**
-     * 根据就诊ID查询病历
-     */
     @GetMapping("/visit/{visitId:\\d+}")
     public Result<MedRecord> getRecordByVisitId(@PathVariable Long visitId) {
+        if (SecurityUtils.isOwner()) {
+            ClinicVisit visit = clinicVisitMapper.selectById(visitId);
+            SecurityUtils.assertOwnerOrStaff(visit != null ? visit.getOwnerId() : null, petOwnerMapper);
+        }
         MedRecord record = medRecordService.getRecordByVisitId(visitId);
         return Result.ok(record);
     }
 
-    /**
-     * 查询宠物历史病历时间轴 (H5成长档案 / 医护侧边栏时间线)
-     */
     @GetMapping("/pet/{petId:\\d+}/timeline")
     public Result<List<MedRecord>> getPetTimeline(@PathVariable Long petId) {
+        if (SecurityUtils.isOwner()) {
+            PetInfo pet = petInfoMapper.selectById(petId);
+            SecurityUtils.assertOwnerOrStaff(pet != null ? pet.getOwnerId() : null, petOwnerMapper);
+        }
         List<MedRecord> timeline = medRecordService.getPetTimeline(petId);
         return Result.ok(timeline);
     }
 
-    /**
-     * 查询病历详情 (限定数字正则防止截胡)
-     */
     @GetMapping("/{id:\\d+}")
     public Result<MedRecord> getRecordById(@PathVariable Long id) {
         MedRecord record = medRecordService.getRecordDetail(id);
+        if (record != null && SecurityUtils.isOwner()) {
+            PetInfo pet = petInfoMapper.selectById(record.getPetId());
+            SecurityUtils.assertOwnerOrStaff(pet != null ? pet.getOwnerId() : null, petOwnerMapper);
+        }
         return Result.ok(record);
     }
 
-    /**
-     * 分页查询病历记录 (兼容 /page, /list 与直接路径)
-     */
     @GetMapping({"", "/page", "/list"})
     public Result<PageResult<MedRecord>> getRecordPage(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,
             @RequestParam(required = false) Long doctorId,
             @RequestParam(required = false) Long ownerId) {
-        IPage<MedRecord> page = medRecordService.getRecordPage(pageNum, pageSize, doctorId, ownerId);
+        Long effectiveOwnerId = ownerId;
+        if (SecurityUtils.isOwner()) {
+            effectiveOwnerId = SecurityUtils.resolveCurrentOwnerId(petOwnerMapper);
+        }
+        IPage<MedRecord> page = medRecordService.getRecordPage(pageNum, pageSize, doctorId, effectiveOwnerId);
         return Result.ok(PageResult.of(page));
     }
 }

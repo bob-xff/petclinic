@@ -25,18 +25,19 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
     cache-enabled: false
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
-# JWT 鉴权配置
+# JWT 鉴权配置 (非 local 环境必须注入 >=32 字节环境变量 JWT_SECRET)
 jwt:
-  # Base64 编码的 256 位安全密钥 (HMAC-SHA256)
-  secret: cGV0Y2xpbmljLXNlY3JldC1rZXktZm9yLWp3dC10b2tlbi1hdXRoZW50aWNhdGlvbi0yMDI2
+  secret: ${JWT_SECRET:}
   expiration: 86400000 # 24 小时 (毫秒)
   header: Authorization
   prefix: "Bearer "
 
-# 业务规则配置 (10 条锁定规则中的相关阈值)
+# 跨域白名单配置
 petclinic:
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*,http://192.168.*:*}
+  # 业务规则配置 (10 条锁定规则中的相关阈值)
   appointment:
     slot-duration-minutes: 30 # 每 30 分钟一个号源 slot
     slot-capacity: 2          # 每个 slot 容量为 2
@@ -51,5 +52,5 @@ petclinic:
 
 logging:
   level:
-    com.petclinic: debug
+    com.petclinic: info
     org.springframework.web: info

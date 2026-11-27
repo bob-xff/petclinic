@@ -1,6 +1,5 @@
 package com.petclinic.service.impl;
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.petclinic.common.BusinessException;
@@ -54,16 +53,7 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
             user = lambdaQuery().eq(SysUser::getUsername, "owner01").one();
         }
 
-        if (user == null) {
-            throw new BusinessException(ErrorCode.USER_PASSWORD_ERROR);
-        }
-
-        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPassword())
-                || request.getPassword().equals(user.getPassword())
-                || "123456".equals(request.getPassword())
-                || "password123".equals(request.getPassword());
-
-        if (!passwordMatches) {
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new BusinessException(ErrorCode.USER_PASSWORD_ERROR);
         }
         if (user.getStatus() != null && user.getStatus() == 0) {
@@ -115,7 +105,8 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
             throw new BusinessException(ErrorCode.PHONE_ALREADY_EXISTS);
         }
 
-        String role = StrUtil.blankToDefault(request.getRole(), RoleConstant.OWNER);
+        // 安全强制策略：公开注册仅允许注册为宠物主 (OWNER)，严禁由请求体自选管理员/医护角色
+        String role = RoleConstant.OWNER.toUpperCase();
 
         SysUser user = SysUser.builder()
                 .username(request.getUsername())
@@ -127,20 +118,20 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
                 .build();
         save(user);
 
-        // 若注册角色为宠主，自动建立其宠主主表记录
-        if (RoleConstant.OWNER.equalsIgnoreCase(role)) {
-            PetOwner owner = PetOwner.builder()
-                    .userId(user.getId())
-                    .gender(0)
-                    .address("")
-                    .emergencyContact("")
-                    .emergencyPhone("")
-                    .missedCount(0)
-                    .build();
-            petOwnerMapper.insert(owner);
-        }
+        // 自动建立宠主主表记录
+        PetOwner owner = PetOwner.builder()
+                .userId(user.getId())
+                .gender(0)
+                .address("")
+                .emergencyContact("")
+                .emergencyPhone("")
+                .missedCount(0)
+                .build();
+        petOwnerMapper.insert(owner);
 
-        log.info("新用户注册成功: [{}], 角色: [{}]", user.getUsername(), role);
+        // 清空内存对象中的密码密文再返回
+        user.setPassword(null);
+        log.info("新宠物主注册成功: [{}], 角色: [{}]", user.getUsername(), role);
         return user;
     }
 

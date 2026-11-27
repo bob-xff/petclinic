@@ -211,10 +211,15 @@ const resetFilters = () => {
 
 const handleAudit = async (row, status) => {
   try {
-    await auditReview(row.id, { status })
-  } catch (e) {}
-  row.status = status
-  ElMessage.success(status === 1 ? '评价审核通过，已公开' : '评价已屏蔽隐藏')
+    await auditReview(row.id, {
+      reviewId: row.id,
+      status: status === 1 ? 'APPROVED' : 'REJECTED'
+    })
+    row.status = status
+    ElMessage.success(status === 1 ? '评价审核通过，已公开' : '评价已屏蔽隐藏')
+  } catch (e) {
+    console.error('审核操作失败:', e)
+  }
 }
 
 const openReplyDialog = (row) => {

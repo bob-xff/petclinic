@@ -5,7 +5,9 @@ import com.petclinic.common.PageResult;
 import com.petclinic.common.Result;
 import com.petclinic.entity.ClinicDoctor;
 import com.petclinic.service.DoctorService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,9 +30,6 @@ public class DoctorController {
 
     private final DoctorService doctorService;
 
-    /**
-     * 分页查询医生列表 (支持 /doctors, /doctors/list 与 /doctors/page)
-     */
     @GetMapping({"", "/list", "/page"})
     public Result<PageResult<ClinicDoctor>> listDoctors(
             @RequestParam(defaultValue = "1") int pageNum,
@@ -49,38 +48,28 @@ public class DoctorController {
         return Result.ok(PageResult.of(page));
     }
 
-    /**
-     * 按科室查询可接诊医生列表 (预约挂号第一步筛选)
-     */
     @GetMapping("/dept/{deptId:\\d+}")
     public Result<List<ClinicDoctor>> getDoctorsByDeptId(@PathVariable Long deptId) {
         List<ClinicDoctor> doctors = doctorService.getByDeptId(deptId);
         return Result.ok(doctors);
     }
 
-    /**
-     * 查询医生详情 (限制为数字ID，防止截胡 /list 等子路径)
-     */
     @GetMapping("/{id:\\d+}")
     public Result<ClinicDoctor> getDoctorById(@PathVariable Long id) {
         ClinicDoctor doctor = doctorService.getById(id);
         return Result.ok(doctor);
     }
 
-    /**
-     * 新增医生信息
-     */
     @PostMapping
-    public Result<Boolean> createDoctor(@RequestBody ClinicDoctor doctor) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> createDoctor(@Valid @RequestBody ClinicDoctor doctor) {
         boolean saved = doctorService.save(doctor);
         return Result.ok(saved);
     }
 
-    /**
-     * 修改医生档案
-     */
     @PutMapping(value = {"/{id:\\d+}", ""})
-    public Result<Boolean> updateDoctor(@PathVariable(required = false) Long id, @RequestBody ClinicDoctor doctor) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> updateDoctor(@PathVariable(required = false) Long id, @Valid @RequestBody ClinicDoctor doctor) {
         if (id != null) {
             doctor.setId(id);
         }
@@ -88,10 +77,8 @@ public class DoctorController {
         return Result.ok(updated);
     }
 
-    /**
-     * 删除医生档案
-     */
     @DeleteMapping("/{id:\\d+}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Boolean> deleteDoctor(@PathVariable Long id) {
         boolean removed = doctorService.removeById(id);
         return Result.ok(removed);

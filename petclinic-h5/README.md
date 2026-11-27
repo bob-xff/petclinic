@@ -94,17 +94,17 @@ petclinic-h5/
 ### 方式一：命令行运行 (Vite CLI)
 ```bash
 # 1. 进入项目根目录
-cd c:\Users\hwff\Desktop\web实训项目\petclinic\petclinic-h5
+cd petclinic-h5
 
 # 2. 安装依赖 (使用 pnpm 或 npm)
-pnpm install
+npm install
 
 # 3. 启动本地 H5 调试服务器
-pnpm run dev:h5
+npm run dev:h5
 ```
 启动后在浏览器中打开：`http://localhost:5173` 即可查看。
 
 ### 方式二：HBuilderX 可视化运行
 1. 打开 HBuilderX，选择 **文件 -> 导入 -> 从本地目录导入**；
-2. 选择目录 `c:\Users\hwff\Desktop\web实训项目\petclinic\petclinic-h5`；
+2. 选择目录 `petclinic-h5/src`；
 3. 点击顶部菜单 **运行 -> 运行到浏览器 -> Chrome**。

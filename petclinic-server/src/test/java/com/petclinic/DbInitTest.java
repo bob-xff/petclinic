@@ -1,41 +1,52 @@
 package com.petclinic;
 
 import org.junit.jupiter.api.Test;
+
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.Statement;
 
+import static org.junit.jupiter.api.Assertions.*;
+
 public class DbInitTest {
+
     @Test
     public void testInit() throws Exception {
         Class.forName("org.h2.Driver");
-        try (Connection conn = DriverManager.getConnection("jdbc:h2:file:./data/petclinic_db;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE", "sa", "")) {
+        try (Connection conn = DriverManager.getConnection(
+                "jdbc:h2:mem:petclinic_init_test;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE",
+                "sa", "")) {
             InputStream in = getClass().getResourceAsStream("/db/schema-h2.sql");
-            if (in == null) {
-                System.err.println("schema-h2.sql not found in classpath!");
-                return;
-            }
+            assertNotNull(in, "schema-h2.sql must exist in classpath");
+
             String sql = new String(in.readAllBytes(), StandardCharsets.UTF_8);
             String[] stmts = sql.split(";");
+            int count = 0;
+            int success = 0;
+
             try (Statement st = conn.createStatement()) {
-                int count = 0;
-                int success = 0;
                 for (String s : stmts) {
                     s = s.trim();
                     if (!s.isEmpty()) {
                         count++;
-                        try {
-                            st.execute(s);
-                            success++;
-                        } catch (Exception e) {
-                            System.err.println("FAILED SQL: " + s.substring(0, Math.min(80, s.length())));
-                            System.err.println("ERROR: " + e.getMessage());
-                        }
+                        st.execute(s);
+                        success++;
                     }
                 }
-                System.out.println("EXECUTED " + count + " STATEMENTS, SUCCESS: " + success);
+                assertTrue(count > 20, "Should execute at least 20 DDL/DML statements");
+                assertEquals(count, success, "All schema-h2.sql statements must succeed");
+
+                try (ResultSet rsUsers = st.executeQuery("SELECT COUNT(*) FROM sys_user")) {
+                    assertTrue(rsUsers.next());
+                    assertTrue(rsUsers.getInt(1) >= 6, "Should seed at least 6 sys_user rows");
+                }
+                try (ResultSet rsDepts = st.executeQuery("SELECT COUNT(*) FROM clinic_dept")) {
+                    assertTrue(rsDepts.next());
+                    assertTrue(rsDepts.getInt(1) >= 3, "Should seed at least 3 clinic_dept rows");
+                }
             }
         }
     }

@@ -15,6 +15,7 @@ import com.petclinic.mapper.ClinicVisitMapper;
 import com.petclinic.mapper.PetInfoMapper;
 import com.petclinic.mapper.PetOwnerMapper;
 import com.petclinic.security.SecurityUtils;
+import com.petclinic.security.datascope.DataScope;
 import com.petclinic.service.MedRecordService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -102,6 +103,7 @@ public class MedRecordController {
     }
 
     @GetMapping({"", "/page", "/list"})
+    @DataScope(doctorScope = true)
     public Result<PageResult<MedRecord>> getRecordPage(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,

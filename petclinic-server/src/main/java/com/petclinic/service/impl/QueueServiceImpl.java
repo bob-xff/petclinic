@@ -11,6 +11,7 @@ import com.petclinic.dto.QueueCallRequest;
 import com.petclinic.dto.QueueScreenVO;
 import com.petclinic.entity.*;
 import com.petclinic.mapper.*;
+import com.petclinic.security.datascope.DataScope;
 import com.petclinic.service.QueueService;
 import com.petclinic.websocket.QueueWebSocketHandler;
 import lombok.RequiredArgsConstructor;
@@ -159,6 +160,7 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
     }
 
     @Override
+    @DataScope(ignore = true)
     public QueueScreenVO getScreenData() {
         List<ClinicDept> depts = clinicDeptMapper.selectList(new LambdaQueryWrapper<ClinicDept>()
                 .eq(ClinicDept::getStatus, 1)

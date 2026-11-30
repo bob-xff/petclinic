@@ -1,5 +1,6 @@
 package com.petclinic.security;
 
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -13,9 +14,10 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Date;
 
 /**
- * JWT 请求认证拦截过滤器
+ * JWT 请求认证拦截过滤器 (含 jti 黑名单与用户级失效水位线校验)
  */
 @Slf4j
 @Component
@@ -23,6 +25,7 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TokenRevocationService tokenRevocationService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -31,8 +34,23 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String token = resolveToken(request);
             if (StringUtils.hasText(token) && jwtTokenProvider.validateToken(token)) {
-                Authentication authentication = jwtTokenProvider.getAuthentication(token);
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                Claims claims = jwtTokenProvider.getClaimsFromToken(token);
+                String jti = claims.getId();
+                Object userIdObj = claims.get("userId");
+                Long userId = (userIdObj instanceof Number number) ? number.longValue() : null;
+                Object iatMsObj = claims.get("iatMs");
+                long issuedAtMs = (iatMsObj instanceof Number number)
+                        ? number.longValue()
+                        : (claims.getIssuedAt() != null ? claims.getIssuedAt().getTime() : 0L);
+
+                if (tokenRevocationService.isTokenRevoked(jti)) {
+                    log.warn("[Security] 拒绝已吊销的 JWT 令牌 jti={}", jti);
+                } else if (tokenRevocationService.isUserTokenInvalidated(userId, issuedAtMs)) {
+                    log.warn("[Security] 拒绝已全端失效的历史 JWT 令牌 userId={}, jti={}", userId, jti);
+                } else {
+                    Authentication authentication = jwtTokenProvider.getAuthentication(token, claims);
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                }
             }
         } catch (Exception e) {
             log.error("无法在安全上下文中设置用户身份认证: {}", e.getMessage());
@@ -41,9 +59,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    /**
-     * 从 Authorization 请求头中提取 Bearer Token
-     */
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {

@@ -6,6 +6,7 @@ import com.petclinic.common.Result;
 import com.petclinic.entity.ClinicVisit;
 import com.petclinic.mapper.PetOwnerMapper;
 import com.petclinic.security.SecurityUtils;
+import com.petclinic.security.datascope.DataScope;
 import com.petclinic.service.VisitService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,6 +34,7 @@ public class VisitController {
 
     @GetMapping({"", "/page", "/list"})
     @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
+    @DataScope(doctorScope = true)
     public Result<PageResult<ClinicVisit>> listVisits(
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize,

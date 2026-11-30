@@ -286,4 +286,179 @@ public class ClinicSecurityAndWorkflowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
+
+    @Test
+    void testTokenRevocationOnLogoutAndLogoutAll() throws Exception {
+        // 1. 单令牌注销 (/logout)：同一个 token 立即失效 (HTTP 401)
+        String token1 = loginAndGetToken("owner01", "123456");
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + token1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        mockMvc.perform(post("/api/v1/auth/logout")
+                        .header("Authorization", "Bearer " + token1))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + token1))
+                .andExpect(status().isUnauthorized());
+
+        // 2. 全端注销 (/logout-all)：旧令牌全部失效，之后新登录签发的令牌立即可用
+        String tokenA = loginAndGetToken("owner01", "123456");
+        String tokenB = loginAndGetToken("owner01", "123456");
+        mockMvc.perform(post("/api/v1/auth/logout-all")
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + tokenA))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + tokenB))
+                .andExpect(status().isUnauthorized());
+
+        String freshToken = loginAndGetToken("owner01", "123456");
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value("owner01"));
+
+        // 3. 管理员强制吊销接口权限与效果验证 (/users/{userId}/revoke)
+        MvcResult infoRes = mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        long ownerUserId = objectMapper.readTree(infoRes.getResponse().getContentAsString())
+                .path("data").path("userId").asLong();
+
+        mockMvc.perform(post("/api/v1/auth/users/" + ownerUserId + "/revoke")
+                        .header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isForbidden());
+
+        String adminToken = loginAndGetToken("admin", "123456");
+        mockMvc.perform(post("/api/v1/auth/users/" + ownerUserId + "/revoke")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + freshToken))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void testChangePasswordRevokesOldTokens() throws Exception {
+        String unique = String.valueOf(System.currentTimeMillis() % 100000);
+        String uname = "pwd_rev_" + unique;
+        String regBody = objectMapper.writeValueAsString(Map.of(
+                "username", uname,
+                "password", "Pass123456",
+                "realName", "改密测试宠主",
+                "phone", "139222" + unique
+        ));
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(regBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        String oldToken = loginAndGetToken(uname, "Pass123456");
+        String changeBody = objectMapper.writeValueAsString(Map.of(
+                "oldPassword", "Pass123456",
+                "newPassword", "NewPass654321"
+        ));
+        mockMvc.perform(put("/api/v1/auth/password")
+                        .header("Authorization", "Bearer " + oldToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(changeBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        // 改密前签发的 token 必须失效
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + oldToken))
+                .andExpect(status().isUnauthorized());
+
+        // 旧密码不能再登录，新密码可以登录
+        String newToken = loginAndGetToken(uname, "NewPass654321");
+        mockMvc.perform(get("/api/v1/auth/info")
+                        .header("Authorization", "Bearer " + newToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.username").value(uname));
+    }
+
+    @Test
+    void testSqlLayerDataPermissionIsolation() throws Exception {
+        String owner1Token = loginAndGetToken("owner01", "123456");
+
+        String uniqueB = String.valueOf((System.currentTimeMillis() + 7) % 100000);
+        String unameB = "iso_owner_" + uniqueB;
+        String regB = objectMapper.writeValueAsString(Map.of(
+                "username", unameB,
+                "password", "123456",
+                "realName", "隔离宠主B",
+                "phone", "138333" + uniqueB
+        ));
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(regB))
+                .andExpect(status().isOk());
+
+        String ownerBToken = loginAndGetToken(unameB, "123456");
+        String petBody = objectMapper.writeValueAsString(Map.of(
+                "name", "隔离小猫B",
+                "species", "猫",
+                "breed", "英短",
+                "gender", 1
+        ));
+        mockMvc.perform(post("/api/v1/pets")
+                        .header("Authorization", "Bearer " + ownerBToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(petBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        // OWNER 查询 /api/v1/pets 时由 MyBatis-Plus DataPermissionInterceptor 在 SQL 层自动注入 owner_id 隔离
+        MvcResult petsBRes = mockMvc.perform(get("/api/v1/pets?pageNum=1&pageSize=20")
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode petsBRecords = objectMapper.readTree(petsBRes.getResponse().getContentAsString())
+                .path("data").path("records");
+        assertEquals(1, petsBRecords.size());
+        assertEquals("隔离小猫B", petsBRecords.get(0).path("name").asText());
+
+        MvcResult pets1Res = mockMvc.perform(get("/api/v1/pets?pageNum=1&pageSize=50")
+                        .header("Authorization", "Bearer " + owner1Token))
+                .andExpect(status().isOk())
+                .andReturn();
+        String pets1Json = pets1Res.getResponse().getContentAsString();
+        assertFalse(pets1Json.contains("隔离小猫B"), "owner01 不应看到其他宠主名下宠物");
+
+        // @DataScope(ignore = true) 豁免验证：登录宠主仍可查看公共排队大屏和公开评价
+        mockMvc.perform(get("/api/v1/queue/screen/active")
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        mockMvc.perform(get("/api/v1/reviews/public?pageNum=1&pageSize=10")
+                        .header("Authorization", "Bearer " + ownerBToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200));
+
+        // @DataScope(doctorScope = true) 验证：doc_internal (doctorId=1) 查询诊次和病历仅限本人名下
+        String docToken = loginAndGetToken("doc_internal", "123456");
+        MvcResult docVisitsRes = mockMvc.perform(get("/api/v1/visits?pageNum=1&pageSize=20")
+                        .header("Authorization", "Bearer " + docToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode docVisits = objectMapper.readTree(docVisitsRes.getResponse().getContentAsString())
+                .path("data").path("records");
+        for (JsonNode v : docVisits) {
+            assertEquals(1L, v.path("doctorId").asLong());
+        }
+    }
 }

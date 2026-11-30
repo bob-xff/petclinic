@@ -15,7 +15,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.Map;
 
 /**
- * 安全上下文工具类：提取当前已认证用户的 userId、角色与业务归属校验
+ * 安全上下文工具类：提取当前已认证用户的 userId、角色、ownerId/doctorId 与业务归属校验
  */
 public final class SecurityUtils {
 
@@ -30,14 +30,26 @@ public final class SecurityUtils {
     }
 
     public static Long getCurrentUserId() {
+        return getDetailLong("userId");
+    }
+
+    public static Long getCurrentOwnerIdFromToken() {
+        return getDetailLong("ownerId");
+    }
+
+    public static Long getCurrentDoctorIdFromToken() {
+        return getDetailLong("doctorId");
+    }
+
+    private static Long getDetailLong(String key) {
         Authentication auth = getAuthentication();
         if (auth == null) {
             return null;
         }
         Object details = auth.getDetails();
         if (details instanceof Map<?, ?> map) {
-            Object userId = map.get("userId");
-            if (userId instanceof Number number) {
+            Object val = map.get(key);
+            if (val instanceof Number number) {
                 return number.longValue();
             }
         }
@@ -89,9 +101,13 @@ public final class SecurityUtils {
     }
 
     /**
-     * 解析当前登录宠主对应的 pet_owner.id
+     * 解析当前登录宠主对应的 pet_owner.id (优先读取 JWT 载荷，未命中时回查 DB)
      */
     public static Long resolveCurrentOwnerId(PetOwnerMapper petOwnerMapper) {
+        Long tokenOwnerId = getCurrentOwnerIdFromToken();
+        if (tokenOwnerId != null) {
+            return tokenOwnerId;
+        }
         Long userId = getCurrentUserId();
         if (userId == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);
@@ -106,9 +122,13 @@ public final class SecurityUtils {
     }
 
     /**
-     * 解析当前登录医生对应的 clinic_doctor.id
+     * 解析当前登录医生对应的 clinic_doctor.id (优先读取 JWT 载荷，未命中时回查 DB)
      */
     public static Long resolveCurrentDoctorId(ClinicDoctorMapper clinicDoctorMapper) {
+        Long tokenDoctorId = getCurrentDoctorIdFromToken();
+        if (tokenDoctorId != null) {
+            return tokenDoctorId;
+        }
         Long userId = getCurrentUserId();
         if (userId == null) {
             throw new BusinessException(ErrorCode.UNAUTHORIZED);

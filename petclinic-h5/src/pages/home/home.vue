@@ -268,11 +268,16 @@ const navTo = (url, isTab = false) => {
 
 <style scoped lang="scss">
 .medipaw-h5-home {
-  min-height: 100vh;
-  background-color: #FAF8F5; /* 燕麦奶白底色 */
-  padding: 16px 14px 30px;
+  min-height: 100dvh;
+  max-width: 100%;
+  overflow-x: hidden;
+  background-color: #F4F6F3;
+  background-image:
+    radial-gradient(85% 40% at 0% 0%, rgba(13, 148, 136, 0.09) 0%, transparent 65%),
+    radial-gradient(70% 35% at 100% 35%, rgba(245, 158, 11, 0.06) 0%, transparent 65%);
+  padding: clamp(12px, 3.5vw, 18px) clamp(12px, 3.5vw, 16px) calc(28px + env(safe-area-inset-bottom));
   box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', Arial, sans-serif;
 }
 
 /* 1. 顶部品牌栏 */
@@ -280,54 +285,74 @@ const navTo = (url, isTab = false) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 
   .brand-identity {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
 
     .brand-badge-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #0D7A6F, #0A645B);
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #0D7A6F 0%, #14B8A6 100%);
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 4px 12px rgba(13, 122, 111, 0.25);
 
       .paw-icon {
-        font-size: 18px;
+        font-size: 19px;
       }
     }
 
     .brand-text-col {
       display: flex;
       flex-direction: column;
+      min-width: 0;
 
       .brand-name {
-        font-size: 16px;
-        font-weight: 700;
+        font-size: clamp(14px, 4vw, 16px);
+        font-weight: 800;
         color: #0F172A;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .brand-tagline {
         font-size: 10px;
-        color: #64748B;
+        color: #0D7A6F;
+        font-weight: 600;
         letter-spacing: 0.04em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
   }
 
   .header-msg-bell {
     position: relative;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: #ffffff;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    flex-shrink: 0;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 
     .bell-emoji {
       font-size: 16px;
@@ -335,11 +360,12 @@ const navTo = (url, isTab = false) => {
 
     .unread-dot {
       position: absolute;
-      top: 2px;
-      right: 2px;
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
+      top: -3px;
+      right: -3px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 3px;
+      border-radius: 999px;
       background: #DC2626;
       color: #ffffff;
       font-size: 9px;
@@ -347,6 +373,7 @@ const navTo = (url, isTab = false) => {
       align-items: center;
       justify-content: center;
       font-weight: 700;
+      border: 1.5px solid #FFFFFF;
     }
   }
 }
@@ -354,17 +381,18 @@ const navTo = (url, isTab = false) => {
 /* 2. 航空登机牌式就医动态岛 */
 .boarding-pass-island {
   position: relative;
-  background: #ffffff;
-  border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
-  padding: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 20px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  padding: clamp(14px, 3.8vw, 18px);
   margin-bottom: 16px;
   overflow: hidden;
-  border: 1px solid #E5E7EB;
+  border: 1px solid rgba(13, 122, 111, 0.14);
 
   &.CALLING {
     border-color: #F59E0B;
-    background: linear-gradient(180deg, #FFFDF8 0%, #FFFFFF 100%);
+    background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
+    box-shadow: 0 10px 28px rgba(245, 158, 11, 0.14);
   }
 
   &.PENDING_PAY {
@@ -376,9 +404,9 @@ const navTo = (url, isTab = false) => {
     position: absolute;
     width: 16px;
     height: 16px;
-    background: #FAF8F5;
+    background: #F4F6F3;
     border-radius: 50%;
-    bottom: 24px;
+    bottom: 26px;
     z-index: 2;
 
     &.left { left: -8px; }
@@ -531,6 +559,8 @@ const navTo = (url, isTab = false) => {
 /* 3. 拟物化多宠「健康护照卡」 */
 .passport-swiper-section {
   margin-bottom: 16px;
+  max-width: 100%;
+  overflow: hidden;
 
   .section-title-row {
     display: flex;
@@ -553,7 +583,13 @@ const navTo = (url, isTab = false) => {
 
   .passport-scroll-x {
     width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
     white-space: nowrap;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
 
     .passport-cards-row {
       display: inline-flex;
@@ -562,20 +598,25 @@ const navTo = (url, isTab = false) => {
 
       .health-passport-card {
         position: relative;
-        width: 300px;
-        border-radius: 16px;
-        padding: 14px 16px;
+        width: min(78vw, 310px);
+        min-width: 256px;
+        border-radius: 18px;
+        padding: 15px 16px;
         box-sizing: border-box;
         overflow: hidden;
         color: #ffffff;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
 
         &.feline-card {
-          background: linear-gradient(135deg, #C2410C 0%, #EA580C 50%, #F97316 100%);
+          background: linear-gradient(135deg, #C2410C 0%, #EA580C 52%, #F97316 100%);
         }
 
         &.canine-card {
-          background: linear-gradient(135deg, #0F766E 0%, #0D9488 50%, #14B8A6 100%);
+          background: linear-gradient(135deg, #0A645B 0%, #0D9488 52%, #14B8A6 100%);
+        }
+
+        &.exotic-card {
+          background: linear-gradient(135deg, #6D28D9 0%, #7C3AED 55%, #A855F7 100%);
         }
 
         .card-paw-watermark {
@@ -609,12 +650,14 @@ const navTo = (url, isTab = false) => {
 
             .name-pill-row {
               display: flex;
+              flex-wrap: wrap;
               align-items: center;
-              gap: 6px;
+              gap: 4px 6px;
 
               .pet-name {
                 font-size: 16px;
                 font-weight: 800;
+                white-space: nowrap;
               }
 
               .gender-pill {
@@ -622,6 +665,7 @@ const navTo = (url, isTab = false) => {
                 padding: 1px 6px;
                 border-radius: 10px;
                 background: rgba(255, 255, 255, 0.2);
+                white-space: nowrap;
               }
             }
 
@@ -646,15 +690,16 @@ const navTo = (url, isTab = false) => {
 
         .passport-capsules-row {
           display: flex;
+          flex-wrap: wrap;
           gap: 6px;
 
           .status-capsule {
             display: flex;
             align-items: center;
             gap: 3px;
-            padding: 3px 6px;
-            border-radius: 6px;
-            background: rgba(255, 255, 255, 0.18);
+            padding: 3px 7px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.2);
             font-size: 10px;
             white-space: nowrap;
           }
@@ -664,26 +709,28 @@ const navTo = (url, isTab = false) => {
   }
 }
 
-/* 4. 4 列金刚区 */
+/* 4. 金刚区服务宫格 (自适应列数：窄屏2列，常规4列) */
 .core-action-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  background: #ffffff;
-  padding: 14px 10px;
-  border-radius: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 8px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  padding: 15px 10px;
+  border-radius: 18px;
   margin-bottom: 16px;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 
   .action-item {
     display: flex;
     flex-direction: column;
     align-items: center;
+    text-align: center;
 
     .action-icon-circle {
       width: 44px;
       height: 44px;
-      border-radius: 12px;
+      border-radius: 13px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -700,7 +747,7 @@ const navTo = (url, isTab = false) => {
     }
 
     .action-title {
-      font-size: 12px;
+      font-size: clamp(11px, 3vw, 12.5px);
       font-weight: 700;
       color: #0F172A;
       margin-bottom: 2px;
@@ -710,6 +757,12 @@ const navTo = (url, isTab = false) => {
       font-size: 10px;
       color: #94A3B8;
     }
+  }
+}
+
+@media (max-width: 345px) {
+  .core-action-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

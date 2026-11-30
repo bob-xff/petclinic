@@ -645,28 +645,29 @@ onMounted(() => {
 .medipaw-checkin-layout {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 64px);
-  background-color: var(--el-bg-color-page);
-  padding: 12px 16px;
-  gap: 12px;
-  overflow: hidden;
+  min-height: calc(100dvh - 80px);
+  padding: var(--mp-space-page-y, 14px) var(--mp-space-page-x, 18px);
+  gap: 14px;
+  max-width: 1680px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 /* 1. 顶层 · 空管塔台式核销吸顶条 */
 .air-traffic-control-bar {
-  background: #ffffff;
-  padding: 12px 16px;
-  border-radius: 10px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  padding: 14px 16px;
+  border-radius: var(--mp-radius-card, 14px);
   flex-shrink: 0;
 
   .fast-search-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 
     .search-input-wrap {
-      flex: 1;
+      flex: 1 1 280px;
+      min-width: 0;
       position: relative;
       display: flex;
       align-items: center;
@@ -680,7 +681,7 @@ onMounted(() => {
 
       :deep(.el-input__wrapper) {
         padding-left: 38px;
-        border-radius: 8px;
+        border-radius: 10px;
         background: #F8FAFC;
         border: 1px solid #CBD5E1;
         &:focus-within {
@@ -702,25 +703,29 @@ onMounted(() => {
     padding: 12px 14px;
     background: #F0FDF9;
     border: 1px solid #A7D7D2;
-    border-radius: 8px;
+    border-radius: 10px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
+    gap: 12px 16px;
 
     .verify-left-pet {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
     }
 
     .verify-center-meta {
-      flex: 1;
+      flex: 1 1 300px;
+      min-width: 0;
 
       .meta-line {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 8px;
+        gap: 6px 8px;
         font-size: 13px;
         color: #334155;
         margin-bottom: 6px;
@@ -740,8 +745,9 @@ onMounted(() => {
 
       .rule-verdict-line {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 12px;
+        gap: 8px 12px;
 
         .verdict-tag {
           font-size: 11px;
@@ -768,6 +774,7 @@ onMounted(() => {
 
         .multi-pet-alert-chip {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
           gap: 6px;
           font-size: 11px;
@@ -793,24 +800,24 @@ onMounted(() => {
   }
 }
 
-/* 2. 主体层 · 3 诊室看板 */
+/* 2. 主体层 · 3 诊室看板 (大屏3列，中屏/高缩放自动自适应2列或1列，永不挤压截断) */
 .kanban-3rooms-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
   flex: 1;
-  height: calc(100% - 70px);
-  overflow: hidden;
+  min-height: 460px;
 
   .clinic-room-column {
-    background: #ffffff;
-    border-radius: 10px;
+    border-radius: var(--mp-radius-card, 14px);
     display: flex;
     flex-direction: column;
+    min-height: 420px;
+    max-height: calc(100dvh - 180px);
     overflow: hidden;
 
     .room-column-head {
-      padding: 10px 14px;
+      padding: 12px 14px;
       border-bottom: 1px solid var(--el-border-color);
 
       &.room-1 { border-top: 3px solid #0D7A6F; }
@@ -821,6 +828,7 @@ onMounted(() => {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 8px;
         margin-bottom: 4px;
 
         .room-name {
@@ -1048,5 +1056,24 @@ onMounted(() => {
 .slide-expand-leave-to {
   opacity: 0;
   transform: translateY(-8px);
+}
+
+@media (max-width: 1220px) {
+  .kanban-3rooms-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    .clinic-room-column {
+      max-height: 560px;
+    }
+  }
+}
+
+@media (max-width: 720px) {
+  .kanban-3rooms-grid {
+    grid-template-columns: 1fr;
+    .clinic-room-column {
+      max-height: none;
+      min-height: 320px;
+    }
+  }
 }
 </style>

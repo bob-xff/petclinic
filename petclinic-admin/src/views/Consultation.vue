@@ -1420,28 +1420,31 @@ onMounted(() => {
 .medipaw-consultation-layout {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 64px);
-  background-color: var(--el-bg-color-page);
-  overflow: hidden;
+  min-height: calc(100dvh - 80px);
 }
 
-/* 顶部 60px 吸顶患者生命体征与红线横幅 */
+/* 顶部自适应吸顶患者生命体征与红线横幅 */
 .consultation-vital-sticky-bar {
-  height: 60px;
-  background: #ffffff;
+  min-height: 60px;
+  background: var(--mp-aura-glass, rgba(255, 255, 255, 0.92));
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--el-border-color);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  gap: 8px 14px;
+  padding: 8px 16px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
   z-index: 10;
   flex-shrink: 0;
 
   .vital-left-identity {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 8px 12px;
+    min-width: 0;
 
     .allergy-redline-pill {
       padding: 4px 10px;
@@ -1498,6 +1501,7 @@ onMounted(() => {
 
   .vital-right-actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
 
@@ -1516,12 +1520,11 @@ onMounted(() => {
   }
 }
 
-/* 主体三栏分屏 */
+/* 主体三栏流体分屏 */
 .consultation-body-grid {
   display: flex;
   flex: 1;
-  height: calc(100% - 60px);
-  overflow: hidden;
+  min-height: 540px;
 }
 
 /* ================= 1. 左栏 ================= */
@@ -1893,12 +1896,12 @@ onMounted(() => {
 
   .vitals-inline-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
     gap: 10px;
     background: #F8FAFC;
     border: 1px solid #F1F5F9;
     padding: 10px 12px;
-    border-radius: 8px;
+    border-radius: 10px;
     margin-bottom: 12px;
 
     .vital-item {
@@ -1921,7 +1924,7 @@ onMounted(() => {
 
   .body-exam-split-grid {
     display: grid;
-    grid-template-columns: 340px 1fr;
+    grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);
     gap: 14px;
     align-items: flex-start;
   }
@@ -2328,6 +2331,47 @@ onMounted(() => {
     font-size: 12px;
     color: #64748B;
     margin-bottom: 10px;
+  }
+}
+
+/* 自适应分屏：1340px 以下或高DPI缩放自动平滑重排，确保SOAP诊疗画布宽敞且全程可滚动 */
+@media (max-width: 1340px) {
+  .consultation-body-grid {
+    flex-wrap: wrap;
+
+    .left-queue-sidebar {
+      width: 230px;
+    }
+
+    .right-billing-panel {
+      width: 100%;
+      border-left: none;
+      border-top: 1px solid var(--el-border-color);
+      max-height: none;
+    }
+  }
+}
+
+@media (max-width: 1080px) {
+  .center-soap-workspace .body-exam-split-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .consultation-body-grid {
+    flex-direction: column;
+
+    .left-queue-sidebar {
+      width: 100% !important;
+      border-right: none;
+      border-bottom: 1px solid var(--el-border-color);
+      max-height: 280px;
+
+      .sidebar-toggle-btn {
+        display: none;
+      }
+    }
   }
 }
 </style>

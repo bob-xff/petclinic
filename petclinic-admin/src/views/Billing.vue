@@ -13,10 +13,10 @@
           placeholder="检索账单号 / 宠主 / 宠物名..."
           size="default"
           clearable
-          style="width: 260px;"
+          class="billing-search-input"
           @input="handleFilter"
         />
-        <el-select v-model="filterStatus" size="default" style="width: 120px" @change="handleFilter">
+        <el-select v-model="filterStatus" size="default" class="billing-status-select" @change="handleFilter">
           <el-option label="全部状态" value="" />
           <el-option label="待缴费" value="UNPAID" />
           <el-option label="已支付" value="PAID" />
@@ -374,29 +374,34 @@ onMounted(() => {
 .medipaw-billing-layout {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 64px);
-  padding: 12px 16px;
-  gap: 12px;
-  background-color: var(--el-bg-color-page);
-  overflow: hidden;
+  min-height: calc(100dvh - 80px);
+  padding: var(--mp-space-page-y, 14px) var(--mp-space-page-x, 18px);
+  gap: 14px;
+  max-width: 1680px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 .billing-header-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 16px;
-  background: #ffffff;
-  border-radius: 8px;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border-radius: var(--mp-radius-card, 14px);
 
   .bar-left {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 12px;
+    gap: 6px 12px;
+    min-width: 0;
+    flex: 1 1 260px;
 
     .bar-title {
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 800;
       color: #0F172A;
     }
     .rule-hint {
@@ -407,24 +412,32 @@ onMounted(() => {
 
   .bar-right {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
+
+    .billing-search-input {
+      width: clamp(180px, 22vw, 260px);
+    }
+
+    .billing-status-select {
+      width: 120px;
+    }
   }
 }
 
 .billing-main-grid {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  grid-template-columns: minmax(270px, 340px) minmax(0, 1fr);
   gap: 14px;
   flex: 1;
-  height: calc(100% - 60px);
-  overflow: hidden;
+  min-height: 460px;
 
   .bills-list-column {
-    background: #ffffff;
-    border-radius: 10px;
+    border-radius: var(--mp-radius-card, 14px);
     display: flex;
     flex-direction: column;
+    max-height: calc(100dvh - 170px);
     overflow: hidden;
 
     .bills-list-header {
@@ -653,8 +666,10 @@ onMounted(() => {
       background: #F8FAFC;
       border-top: 1px solid var(--el-border-color);
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 10px 14px;
 
       .footer-amount-box {
         display: flex;
@@ -668,7 +683,7 @@ onMounted(() => {
         }
 
         .grand-total-price {
-          font-size: 24px;
+          font-size: clamp(20px, 1.8vw, 24px);
           font-weight: 800;
           color: #0D7A6F;
         }
@@ -676,6 +691,7 @@ onMounted(() => {
 
       .footer-btns {
         display: flex;
+        flex-wrap: wrap;
         gap: 10px;
 
         .pay-btn {
@@ -684,6 +700,35 @@ onMounted(() => {
           font-weight: 600;
         }
       }
+    }
+  }
+}
+
+@media (max-width: 1040px) {
+  .billing-main-grid {
+    grid-template-columns: 1fr;
+
+    .bills-list-column {
+      max-height: 300px;
+    }
+  }
+
+  .billing-main-grid .bill-detail-column .detail-hero-header {
+    flex-wrap: wrap;
+    gap: 12px;
+
+    .hero-left {
+      flex-wrap: wrap;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .billing-header-bar .bar-right {
+    width: 100%;
+    .billing-search-input {
+      flex: 1 1 100%;
+      width: 100%;
     }
   }
 }

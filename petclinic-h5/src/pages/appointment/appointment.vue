@@ -310,11 +310,12 @@ const navTo = (url) => {
 
 <style scoped lang="scss">
 .medipaw-h5-booking {
-  min-height: 100vh;
-  background-color: #FAF8F5; /* 燕麦奶白底色 */
-  padding: 14px 14px 90px;
+  min-height: 100dvh;
+  background-color: #F4F6F3;
+  background-image: radial-gradient(80% 35% at 10% 0%, rgba(13, 148, 136, 0.07) 0%, transparent 65%);
+  padding: clamp(12px, 3.5vw, 16px) clamp(12px, 3.5vw, 14px) calc(128px + env(safe-area-inset-bottom));
   box-sizing: border-box;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', Arial, sans-serif;
 }
 
 .locked-banner {
@@ -450,16 +451,17 @@ const navTo = (url) => {
 /* 2. 科室与医生 */
 .dept-capsules-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 12px;
 
   .dept-capsule {
-    flex: 1;
+    flex: 1 1 92px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 8px 0;
+    padding: 8px 6px;
     border-radius: 10px;
     background: #F8FAFC;
     border: 1px solid #E2E8F0;
@@ -551,6 +553,7 @@ const navTo = (url) => {
   .dates-row {
     display: inline-flex;
     gap: 8px;
+    padding-top: 10px;
 
     .date-capsule-card {
       position: relative;
@@ -592,10 +595,10 @@ const navTo = (url) => {
   }
 }
 
-/* 4. 爪印号源网格 */
+/* 4. 爪印号源网格 (跨屏自适应列数，窄屏不挤压，宽屏更饱满) */
 .slots-3col-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 8px;
 
   .slot-cell {
@@ -643,33 +646,50 @@ const navTo = (url) => {
   }
 }
 
-/* 5. 底部吸底栏 */
+/* 5. 底部吸底栏 (位于 TabBar 上方，支持桌面端500px壳居中与小屏单行适配) */
 .booking-sticky-bar {
   position: fixed;
-  bottom: 0;
+  bottom: var(--window-bottom, 50px);
   left: 0;
   right: 0;
-  background: #ffffff;
-  padding: 12px 16px 20px;
-  border-top: 1px solid #E2E8F0;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  padding: 10px 14px;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
   display: flex;
+  flex-wrap: nowrap;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  gap: 10px;
+  box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.06);
   z-index: 99;
+
+  @media (min-width: 540px) {
+    max-width: 500px;
+    left: 0;
+    right: 0;
+    margin-left: auto;
+    margin-right: auto;
+    transform: none;
+    width: 100%;
+    box-sizing: border-box;
+  }
 
   .summary-meta-col {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-width: 0;
 
     .summary-line-1 {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 4px;
       font-size: 12px;
       font-weight: 700;
       color: #0F172A;
-      margin-bottom: 3px;
+      margin-bottom: 2px;
 
       .divider { color: #CBD5E1; }
       .doc-target { color: #0D7A6F; }
@@ -678,17 +698,22 @@ const navTo = (url) => {
     .rule-hint {
       font-size: 10px;
       color: #94A3B8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 
   .confirm-book-btn {
+    flex-shrink: 0;
     background: #0D7A6F;
     color: #ffffff;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
-    padding: 10px 20px;
+    padding: 9px 16px;
     border-radius: 24px;
     border: none;
+    line-height: 1.3;
     box-shadow: 0 2px 8px rgba(13, 122, 111, 0.25);
   }
 }

@@ -275,18 +275,22 @@ const saveSlotConfig = () => {
 }
 
 .schedule-top-toolbar {
-  background: #ffffff;
+  background: var(--mp-aura-surface, #ffffff);
   padding: 14px 20px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border-radius: var(--mp-radius-card, 14px);
+  border: 1px solid var(--mp-aura-border, #e2e8f0);
+  box-shadow: var(--mp-aura-shadow-sm);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px 16px;
 
   .toolbar-left {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 18px;
+    gap: 10px 18px;
 
     h2 {
       margin: 0;
@@ -296,8 +300,9 @@ const saveSlotConfig = () => {
 
     .week-navigator {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
 
       .week-label {
         font-weight: 700;
@@ -310,16 +315,19 @@ const saveSlotConfig = () => {
 
   .toolbar-right {
     display: flex;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
     align-items: center;
   }
 }
 
 .matrix-card {
-  background: #ffffff;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  background: var(--mp-aura-surface, #ffffff);
+  border-radius: var(--mp-radius-card, 14px);
+  border: 1px solid var(--mp-aura-border, #e2e8f0);
+  box-shadow: var(--mp-aura-shadow-sm);
   padding: 16px;
+  overflow-x: auto;
 
   .matrix-header-rule {
     display: flex;

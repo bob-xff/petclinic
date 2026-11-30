@@ -213,95 +213,109 @@ const goToScreen = () => {
 <style scoped lang="scss">
 .login-wrapper {
   display: flex;
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
+  min-height: 100dvh;
+  width: 100%;
+  background: #081C20;
+  overflow-x: clip;
 }
 
-// 左侧品牌区
+// 左侧品牌展示舱
 .brand-panel {
-  flex: 1.1;
-  background: linear-gradient(135deg, #1e3a8a 0%, #0d9488 100%);
+  flex: 1.08;
+  min-width: 0;
+  background: radial-gradient(circle at 12% 18%, rgba(45, 212, 191, 0.28) 0%, transparent 48%),
+    radial-gradient(circle at 86% 85%, rgba(245, 158, 11, 0.16) 0%, transparent 45%),
+    linear-gradient(145deg, #06282B 0%, #0D6B62 55%, #094D49 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 48px 56px;
+  gap: 28px;
+  padding: clamp(28px, 4vw, 56px);
   color: #ffffff;
   position: relative;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: radial-gradient(circle at 20% 30%, rgba(255, 255, 255, 0.1) 0%, transparent 60%);
-    pointer-events: none;
-  }
 
   .brand-header {
     display: flex;
     align-items: center;
     gap: 12px;
+    position: relative;
+    z-index: 1;
 
     .brand-logo {
-      font-size: 32px;
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
     }
 
     .brand-title {
-      font-size: 24px;
-      font-weight: 700;
-      letter-spacing: 1px;
+      font-size: clamp(20px, 1.8vw, 24px);
+      font-weight: 800;
+      letter-spacing: 0.06em;
       margin: 0;
     }
   }
 
   .brand-illustration {
-    max-width: 520px;
+    max-width: 540px;
+    position: relative;
+    z-index: 1;
 
     .clinic-badge {
-      width: 76px;
-      height: 76px;
+      width: 68px;
+      height: 68px;
       border-radius: 18px;
-      background: rgba(255, 255, 255, 0.15);
-      backdrop-filter: blur(10px);
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(12px);
       display: flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
+      margin-bottom: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
     }
 
     h2 {
-      font-size: 32px;
-      font-weight: 700;
-      line-height: 1.3;
-      margin-bottom: 16px;
+      font-size: clamp(24px, 2.4vw, 34px);
+      font-weight: 800;
+      line-height: 1.25;
+      margin: 0 0 14px;
+      letter-spacing: 0.01em;
     }
 
     .brand-desc {
-      font-size: 15px;
+      font-size: clamp(13.5px, 1.05vw, 15px);
       line-height: 1.7;
-      color: #e0f2fe;
-      margin-bottom: 32px;
+      color: rgba(240, 253, 250, 0.86);
+      margin-bottom: 28px;
     }
 
     .feature-tags {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 10px;
 
       .tag-item {
         display: flex;
         align-items: center;
-        gap: 10px;
-        font-size: 14px;
+        gap: 9px;
+        font-size: 13px;
         color: #f0fdfa;
+        padding: 10px 12px;
+        border-radius: 11px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        backdrop-filter: blur(8px);
 
         .el-icon {
-          color: #34d399;
+          color: #5EEAD4;
           font-weight: bold;
+          flex-shrink: 0;
         }
       }
     }
@@ -309,35 +323,44 @@ const goToScreen = () => {
 
   .brand-footer {
     font-size: 12px;
-    color: #93c5fd;
+    color: rgba(204, 251, 241, 0.72);
+    position: relative;
+    z-index: 1;
   }
 }
 
-// 右侧表单区
+// 右侧登录表单区
 .form-panel {
-  flex: 1;
-  background-color: #ffffff;
+  flex: 0.95;
+  min-width: 0;
+  background: #F4F6F3;
+  background-image: radial-gradient(circle at 80% 15%, rgba(13, 148, 136, 0.07) 0%, transparent 55%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px;
+  padding: clamp(20px, 4vw, 48px);
 
   .form-card {
     width: 100%;
-    max-width: 420px;
+    max-width: 440px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 20px;
+    padding: clamp(22px, 3vw, 34px);
+    box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08);
 
     .login-header {
-      margin-bottom: 24px;
+      margin-bottom: 20px;
 
       h2 {
-        font-size: 24px;
-        font-weight: 700;
+        font-size: clamp(20px, 1.8vw, 24px);
+        font-weight: 800;
         color: #0f172a;
-        margin-bottom: 8px;
+        margin: 0 0 6px;
       }
 
       .sub-title {
-        font-size: 14px;
+        font-size: 13.5px;
         color: #64748b;
         margin: 0;
       }
@@ -345,17 +368,19 @@ const goToScreen = () => {
 
     .quick-roles {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       padding: 10px 12px;
       background-color: #f8fafc;
-      border-radius: 6px;
+      border-radius: 10px;
       border: 1px solid #e2e8f0;
 
       .label {
         font-size: 12px;
         color: #64748b;
+        font-weight: 600;
       }
     }
 
@@ -374,9 +399,11 @@ const goToScreen = () => {
 
       .form-options {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
-        margin-bottom: 22px;
+        gap: 8px;
+        margin-bottom: 20px;
       }
 
       .submit-btn {
@@ -384,14 +411,41 @@ const goToScreen = () => {
         height: 44px;
         font-size: 15px;
         font-weight: 600;
-        border-radius: 6px;
+        border-radius: 10px;
       }
 
       .screen-link-box {
-        margin-top: 20px;
+        margin-top: 18px;
         text-align: center;
       }
     }
+  }
+}
+
+/* 响应式：平板 / 高缩放比 / 手机端流畅上下流式排版，绝不裁切 */
+@media (max-width: 960px) {
+  .login-wrapper {
+    flex-direction: column;
+  }
+
+  .brand-panel {
+    flex: none;
+    padding: 24px 20px;
+    gap: 18px;
+
+    .brand-illustration {
+      .clinic-badge {
+        display: none;
+      }
+      .brand-desc {
+        margin-bottom: 16px;
+      }
+    }
+  }
+
+  .form-panel {
+    flex: 1;
+    padding: 20px 16px 32px;
   }
 }
 </style>

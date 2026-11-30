@@ -15,6 +15,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import '@/styles/variables.scss'
 import '@/styles/common.scss'
 import '@/styles/theme-medipaw.css'
+import '@/styles/responsive.scss'
 
 const app = createApp(App)
 

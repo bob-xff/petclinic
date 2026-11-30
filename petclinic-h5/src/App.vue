@@ -32,13 +32,66 @@ onHide(() => {
 }
 
 page {
-  background-color: $bg-page;
+  background-color: #F4F6F3;
   color: $text-main;
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', STHeiti, 'Microsoft YaHei', Arial, sans-serif;
-  font-size: $font-base;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', 'Helvetica Neue', 'Microsoft YaHei', Arial, sans-serif;
+  font-size: clamp(13px, 3.6vw, 15px);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* 跨设备统一外壳：手机全屏铺满，平板/桌面浏览器自动居中成精致 500px 移动医疗端视口 */
+@media (min-width: 540px) {
+  body {
+    background-color: #EAECE8;
+    background-image:
+      radial-gradient(50% 45% at 15% 15%, rgba(13, 148, 136, 0.1) 0%, transparent 70%),
+      radial-gradient(45% 40% at 88% 85%, rgba(245, 158, 11, 0.08) 0%, transparent 70%);
+  }
+
+  uni-app,
+  uni-page,
+  uni-page-wrapper,
+  uni-page-body {
+    max-width: 500px !important;
+    width: 100% !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    overflow-x: clip !important;
+  }
+
+  uni-page-wrapper {
+    background: #F4F6F3;
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.12);
+    border-left: 1px solid rgba(15, 23, 42, 0.06);
+    border-right: 1px solid rgba(15, 23, 42, 0.06);
+  }
+
+  uni-page-head,
+  .uni-page-head,
+  uni-tabbar,
+  .uni-tabbar-bottom .uni-tabbar,
+  .action-footer,
+  .bottom-pay-bar,
+  .bottom-bar,
+  .modal-body {
+    max-width: 500px !important;
+    width: 100% !important;
+    left: 0 !important;
+    right: 0 !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+    transform: none !important;
+  }
+
+  .modal-body {
+    margin: 0 !important;
+  }
+
+  .fab-btn {
+    right: calc(50% - 230px) !important;
+  }
 }
 
 /* 常用通用工具类 */
@@ -112,7 +165,7 @@ page {
   font-size: $font-base;
   font-weight: 500;
   border-radius: $radius-round;
-  border: 2rpx solid rgba(255, 154, 60, 0.4);
+  border: 2rpx solid rgba(13, 148, 136, 0.35);
   height: 80rpx;
   line-height: 76rpx;
   text-align: center;

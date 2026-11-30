@@ -1,15 +1,19 @@
 <template>
-  <div class="navbar-container">
+  <header class="navbar-container">
     <div class="navbar-left">
-      <!-- 菜单折叠切换按钮 -->
-      <div class="collapse-btn" @click="$emit('toggle-collapse')">
+      <button
+        type="button"
+        class="collapse-btn"
+        :title="isMobile ? '打开导航菜单' : (isCollapse ? '展开侧栏' : '收起侧栏')"
+        @click="$emit('toggle-collapse')"
+      >
         <el-icon :size="18">
-          <Fold v-if="!isCollapse" />
-          <Expand v-else />
+          <Menu v-if="isMobile" />
+          <Expand v-else-if="isCollapse" />
+          <Fold v-else />
         </el-icon>
-      </div>
+      </button>
 
-      <!-- 面包屑导航 -->
       <el-breadcrumb separator="/" class="custom-breadcrumb">
         <el-breadcrumb-item :to="{ path: '/dashboard' }">工作台</el-breadcrumb-item>
         <el-breadcrumb-item v-if="currentTitle && currentTitle !== '首页工作台'">
@@ -17,7 +21,6 @@
         </el-breadcrumb-item>
       </el-breadcrumb>
 
-      <!-- 诊室运行状态指示胶囊 -->
       <div class="clinic-status-badge">
         <span class="pulse-dot green" />
         <span class="status-text">{{ currentClinicRoomText }}</span>
@@ -25,42 +28,32 @@
     </div>
 
     <div class="navbar-right">
-      <!-- 全局极速指令搜索条 (Ctrl+K) -->
-      <div class="global-search-trigger" @click="openCommandPalette">
-        <span class="search-icon">🔍</span>
+      <button type="button" class="global-search-trigger" @click="openCommandPalette">
+        <el-icon :size="14" class="search-icon"><Search /></el-icon>
         <span class="search-text">快速检索手机号 / 宠物名 / 病历...</span>
         <span class="kbd-shortcut">Ctrl+K</span>
-      </div>
-
-      <!-- 大屏快捷直达按钮 -->
-      <button class="screen-quick-btn" @click="openScreen">
-        <el-icon :size="15"><Monitor /></el-icon>
-        <span>候诊大屏</span>
       </button>
 
-      <!-- WebSocket 状态指示 -->
-      <div class="ws-badge">
-        <el-tooltip
-          content="排队叫号中枢：全双工实时同步通道已就绪"
-          placement="bottom"
-        >
-          <div class="status-indicator-box">
-            <span class="status-pulse online" />
-            <span class="status-label">WS 实时</span>
-          </div>
-        </el-tooltip>
-      </div>
+      <button type="button" class="screen-quick-btn" @click="openScreen" title="在新标签页打开候诊大屏">
+        <el-icon :size="15"><Monitor /></el-icon>
+        <span class="btn-label">候诊大屏</span>
+      </button>
 
-      <!-- 角色身份胶囊 -->
+      <el-tooltip content="排队叫号中枢：全双工实时同步通道已就绪" placement="bottom">
+        <div class="ws-badge">
+          <span class="status-pulse online" />
+          <span class="status-label">WS 实时</span>
+        </div>
+      </el-tooltip>
+
       <div class="role-badge" :class="currentRole">
-        <span>{{ roleEmoji }}</span>
-        <span>{{ roleName }}</span>
+        <el-icon :size="13"><component :is="roleIcon" /></el-icon>
+        <span class="role-text">{{ roleName }}</span>
       </div>
 
-      <!-- 用户下拉菜单 -->
       <el-dropdown trigger="click" @command="handleCommand">
         <div class="user-profile">
-          <el-avatar :size="32" class="user-avatar">
+          <el-avatar :size="30" class="user-avatar">
             {{ userStore.userName?.charAt(0) || '医' }}
           </el-avatar>
           <span class="user-name">{{ userStore.userName }}</span>
@@ -80,9 +73,8 @@
       </el-dropdown>
     </div>
 
-    <!-- Command Palette 弹窗 -->
     <CommandPalette ref="commandPaletteRef" />
-  </div>
+  </header>
 </template>
 
 <script setup>
@@ -90,11 +82,26 @@ import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
 import CommandPalette from '@/components/layout/CommandPalette.vue'
-import { Fold, Expand, CaretBottom, Monitor, SwitchButton } from '@element-plus/icons-vue'
+import {
+  Fold,
+  Expand,
+  Menu,
+  Search,
+  CaretBottom,
+  Monitor,
+  SwitchButton,
+  FirstAidKit,
+  Ticket,
+  DataAnalysis
+} from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 defineProps({
   isCollapse: {
+    type: Boolean,
+    default: false
+  },
+  isMobile: {
     type: Boolean,
     default: false
   }
@@ -119,18 +126,17 @@ const roleName = computed(() => {
   }
 })
 
-const roleEmoji = computed(() => {
+const roleIcon = computed(() => {
   switch (currentRole.value) {
-    case 'nurse': return '🧑‍⚕️'
-    case 'doctor': return '🩺'
-    case 'admin': return '📊'
-    default: return '🐾'
+    case 'nurse': return Ticket
+    case 'doctor': return FirstAidKit
+    default: return DataAnalysis
   }
 })
 
 const currentClinicRoomText = computed(() => {
   switch (currentRole.value) {
-    case 'doctor': return '1号内科诊室 · 接诊中 | 候诊 4 位'
+    case 'doctor': return '1号内科诊室 · 接诊中'
     case 'nurse': return '分诊调度台 · 运行正常'
     case 'admin': return '医院运营中台 · 全局监控'
     default: return '小萌宠门诊 · 门诊运行中'
@@ -167,53 +173,70 @@ const handleCommand = (command) => {
 
 <style scoped lang="scss">
 .navbar-container {
-  height: 52px;
-  background-color: #FFFFFF;
-  border-bottom: 1px solid #E5E7EB;
+  position: sticky;
+  top: 10px;
+  z-index: 25;
+  margin: 10px var(--mp-space-page-x, 20px) 0;
+  height: var(--mp-header-h, 56px);
+  padding: 0 14px;
+  background: var(--mp-aura-glass, rgba(255, 255, 255, 0.82));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--mp-aura-border, rgba(15, 23, 42, 0.08));
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 16px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  gap: 10px;
 }
 
 .navbar-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
+  min-width: 0;
 
   .collapse-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
     cursor: pointer;
     color: #475569;
+    flex-shrink: 0;
     transition: all 0.2s;
 
     &:hover {
-      background-color: #F1F5F9;
+      background-color: #E6F4F1;
+      border-color: rgba(13, 122, 111, 0.2);
       color: #0D7A6F;
     }
   }
 
   .custom-breadcrumb {
     font-size: 13.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .clinic-status-badge {
     display: flex;
     align-items: center;
     gap: 6px;
-    background-color: #E6F4F1;
-    border: 1px solid #C5E5E2;
+    background-color: rgba(13, 122, 111, 0.08);
+    border: 1px solid rgba(13, 122, 111, 0.18);
     color: #0D7A6F;
-    padding: 3px 10px;
+    padding: 4px 10px;
     border-radius: 9999px;
     font-size: 12px;
     font-weight: 600;
+    white-space: nowrap;
 
     .pulse-dot {
       width: 6px;
@@ -228,33 +251,40 @@ const handleCommand = (command) => {
 .navbar-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex-shrink: 0;
 
   .global-search-trigger {
     display: flex;
     align-items: center;
     gap: 8px;
-    background: #F8FAFC;
+    background: rgba(248, 250, 252, 0.9);
     border: 1px solid #E2E8F0;
-    border-radius: 8px;
-    padding: 6px 12px;
+    border-radius: 9px;
+    padding: 6px 10px;
     cursor: pointer;
     transition: all 0.2s;
-    min-width: 250px;
+    width: clamp(160px, 18vw, 250px);
+    min-width: 0;
 
     &:hover {
       border-color: #0D7A6F;
       background: #FFFFFF;
-      box-shadow: 0 2px 6px rgba(13, 122, 111, 0.08);
+      box-shadow: 0 2px 8px rgba(13, 122, 111, 0.08);
     }
 
     .search-icon {
-      font-size: 13px;
+      color: #64748B;
+      flex-shrink: 0;
     }
     .search-text {
       font-size: 12.5px;
       color: #94A3B8;
       flex: 1;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .kbd-shortcut {
       background: #F1F5F9;
@@ -265,6 +295,7 @@ const handleCommand = (command) => {
       border-radius: 4px;
       font-weight: 600;
       font-family: monospace;
+      flex-shrink: 0;
     }
   }
 
@@ -272,14 +303,15 @@ const handleCommand = (command) => {
     display: flex;
     align-items: center;
     gap: 5px;
-    background: #F0FDF9;
-    border: 1px solid #A7D7D2;
+    background: rgba(13, 122, 111, 0.08);
+    border: 1px solid rgba(13, 122, 111, 0.25);
     color: #0D7A6F;
     font-size: 12px;
     font-weight: 600;
-    padding: 5px 10px;
-    border-radius: 6px;
+    padding: 6px 10px;
+    border-radius: 8px;
     cursor: pointer;
+    white-space: nowrap;
     transition: all 0.15s;
 
     &:hover {
@@ -288,17 +320,18 @@ const handleCommand = (command) => {
     }
   }
 
-  .status-indicator-box {
+  .ws-badge {
     display: flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 8px;
+    padding: 5px 8px;
     background-color: #F8FAFC;
     border: 1px solid #E2E8F0;
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 11.5px;
     font-weight: 500;
     color: #475569;
+    white-space: nowrap;
 
     .status-pulse {
       width: 6px;
@@ -313,10 +346,11 @@ const handleCommand = (command) => {
     display: flex;
     align-items: center;
     gap: 4px;
-    padding: 3px 8px;
-    border-radius: 6px;
+    padding: 5px 9px;
+    border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
+    white-space: nowrap;
 
     &.nurse {
       background-color: #ECFDF5;
@@ -341,7 +375,7 @@ const handleCommand = (command) => {
     gap: 6px;
     cursor: pointer;
     padding: 3px 6px;
-    border-radius: 6px;
+    border-radius: 8px;
     transition: background-color 0.2s;
 
     &:hover {
@@ -349,16 +383,74 @@ const handleCommand = (command) => {
     }
 
     .user-avatar {
-      background-color: #0D7A6F;
+      background: var(--mp-brand-grad);
       color: #FFFFFF;
       font-weight: 700;
       font-size: 13px;
+      flex-shrink: 0;
     }
 
     .user-name {
       font-size: 13px;
       font-weight: 600;
       color: #0F172A;
+      max-width: 110px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
+/* 响应式断层：确保 1280 缩放、平板、手机端零挤压零横向溢出 */
+@media (max-width: 1260px) {
+  .navbar-left .clinic-status-badge {
+    display: none;
+  }
+  .navbar-right .global-search-trigger {
+    width: 165px;
+    .kbd-shortcut {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 960px) {
+  .navbar-container {
+    top: 0;
+    margin: 0;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+  }
+  .navbar-right {
+    .ws-badge .status-label {
+      display: none;
+    }
+    .global-search-trigger {
+      width: auto;
+      padding: 6px 9px;
+      .search-text {
+        display: none;
+      }
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  .navbar-container {
+    padding: 0 10px;
+  }
+  .navbar-left .custom-breadcrumb {
+    font-size: 13px;
+  }
+  .navbar-right {
+    gap: 6px;
+    .screen-quick-btn .btn-label,
+    .role-badge,
+    .user-profile .user-name {
+      display: none;
     }
   }
 }

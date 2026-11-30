@@ -1,5 +1,5 @@
 <template>
-  <div class="sidebar-container" :class="{ 'is-collapsed': isCollapse }">
+  <div class="sidebar-container" :class="{ 'is-collapsed': isCollapse, 'is-drawer': isDrawer }">
     <!-- 顶部品牌区域 -->
     <div class="sidebar-logo">
       <BrandLogo :variant="isCollapse ? 'icon' : 'dark'" size="small" />
@@ -11,13 +11,13 @@
         :default-active="activeMenu"
         :collapse="isCollapse"
         :collapse-transition="false"
-        background-color="#0F172A"
+        background-color="transparent"
         text-color="#94A3B8"
         active-text-color="#FFFFFF"
         router
         class="sidebar-menu"
+        @select="handleMenuSelect"
       >
-        <!-- 医护工作台分组 -->
         <div class="menu-group-title" v-show="!isCollapse && clinicMenuItems.length > 0">
           <span>{{ roleGroupTitle }}</span>
         </div>
@@ -55,18 +55,19 @@
       </el-menu>
     </el-scrollbar>
 
-    <!-- 底部区域：Linear/Notion 风格工作空间角色切换器 + 大屏入口 -->
+    <!-- 底部区域：工作空间角色切换器 + 候诊大屏直达 -->
     <div class="sidebar-bottom-actions">
-      <!-- 角色工作空间切换胶囊 (点击向上展开浮层) -->
       <el-popover
         placement="top-start"
-        :width="220"
+        :width="232"
         trigger="click"
         popper-class="workspace-switcher-popover"
       >
         <template #reference>
           <div class="workspace-capsule" :title="isCollapse ? currentWorkspace.label : ''">
-            <span class="ws-emoji">{{ currentWorkspace.emoji }}</span>
+            <span class="ws-icon-badge" :class="currentRole">
+              <el-icon :size="15"><component :is="currentWorkspace.icon" /></el-icon>
+            </span>
             <div class="ws-meta" v-show="!isCollapse">
               <span class="ws-title">{{ currentWorkspace.name }}</span>
               <span class="ws-sub">{{ currentWorkspace.roleName }}</span>
@@ -76,7 +77,7 @@
         </template>
 
         <div class="workspace-popup-menu">
-          <div class="popup-title">切换工作空间 / 角色</div>
+          <div class="popup-title">切换演示工作空间 / 角色视图</div>
           <div
             v-for="ws in workspaces"
             :key="ws.role"
@@ -84,20 +85,21 @@
             :class="{ active: currentRole === ws.role }"
             @click="switchWorkspace(ws)"
           >
-            <span class="item-emoji">{{ ws.emoji }}</span>
+            <span class="item-icon-box" :class="ws.role">
+              <el-icon :size="15"><component :is="ws.icon" /></el-icon>
+            </span>
             <div class="item-info">
               <span class="item-name">{{ ws.name }}</span>
               <span class="item-role">{{ ws.roleName }}</span>
             </div>
-            <span v-if="currentRole === ws.role" class="check-icon">✓</span>
+            <el-icon v-if="currentRole === ws.role" class="check-icon"><Check /></el-icon>
           </div>
         </div>
       </el-popover>
 
-      <!-- 打开候诊大屏快捷入口 -->
       <button class="screen-btn-styled" @click="openScreen" :title="isCollapse ? '打开候诊大屏' : ''">
         <el-icon :size="16"><Monitor /></el-icon>
-        <span v-show="!isCollapse">打开候诊大屏</span>
+        <span v-show="!isCollapse">候诊呼叫大屏</span>
         <span class="live-dot" />
       </button>
     </div>
@@ -123,7 +125,8 @@ import {
   Box,
   ChatLineSquare,
   Monitor,
-  ArrowUp
+  ArrowUp,
+  Check
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
@@ -131,8 +134,14 @@ defineProps({
   isCollapse: {
     type: Boolean,
     default: false
+  },
+  isDrawer: {
+    type: Boolean,
+    default: false
   }
 })
+
+const emit = defineEmits(['navigate'])
 
 const route = useRoute()
 const router = useRouter()
@@ -144,7 +153,7 @@ const currentRole = computed(() => (userStore.role || 'nurse').toLowerCase())
 const workspaces = [
   {
     role: 'nurse',
-    emoji: '🏥',
+    icon: Ticket,
     name: '前台分诊台',
     roleName: '护士长 李婷婷',
     label: '前台分诊台 · 李婷婷',
@@ -152,7 +161,7 @@ const workspaces = [
   },
   {
     role: 'doctor',
-    emoji: '🩺',
+    icon: FirstAidKit,
     name: '1号内科诊室',
     roleName: '主治 赵建华',
     label: '1号内科诊室 · 赵建华',
@@ -160,7 +169,7 @@ const workspaces = [
   },
   {
     role: 'admin',
-    emoji: '📊',
+    icon: DataAnalysis,
     name: '医院经营舱',
     roleName: '院长 张宏远',
     label: '医院经营舱 · 张宏远',
@@ -185,15 +194,20 @@ const switchWorkspace = (ws) => {
   localStorage.setItem('petclinic_user', JSON.stringify(userStore.userInfo))
 
   ElMessage.success(`工作空间已切换至：${ws.name} (${ws.roleName})`)
+  emit('navigate')
   router.push(ws.redirect)
+}
+
+const handleMenuSelect = () => {
+  emit('navigate')
 }
 
 const roleGroupTitle = computed(() => {
   switch (currentRole.value) {
     case 'nurse': return '前台分诊护士'
     case 'doctor': return '门诊主治兽医'
-    case 'admin': return '综合医护'
-    default: return '工作台'
+    case 'admin': return '综合临床工作台'
+    default: return '临床工作台'
   }
 })
 
@@ -235,27 +249,44 @@ const openScreen = () => {
 <style scoped lang="scss">
 .sidebar-container {
   height: 100%;
-  background-color: #0F172A;
+  width: 228px;
+  background: linear-gradient(180deg, #07191E 0%, #0A1522 65%, #060D16 100%);
+  border: 1px solid rgba(45, 212, 191, 0.14);
+  border-radius: var(--mp-radius-shell, 18px);
+  box-shadow: 0 14px 36px rgba(2, 6, 23, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   display: flex;
   flex-direction: column;
-  transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1);
-  width: 216px;
+  transition: width 0.26s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
   user-select: none;
 
   &.is-collapsed {
-    width: 64px;
+    width: 72px;
+  }
+
+  &.is-drawer {
+    width: 100%;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
   }
 }
 
 .sidebar-logo {
-  height: 58px;
+  height: 62px;
   display: flex;
   align-items: center;
-  padding: 0 14px;
-  background-color: #020617;
-  border-bottom: 1px solid #1E293B;
+  justify-content: flex-start;
+  padding: 0 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
   overflow: hidden;
+}
+
+.is-collapsed .sidebar-logo {
+  justify-content: center;
+  padding: 0;
 }
 
 .menu-scrollbar {
@@ -268,59 +299,68 @@ const openScreen = () => {
 
 .sidebar-menu {
   border-right: none;
-  padding: 6px 0;
+  padding: 10px 0;
+  width: 100% !important;
 
   .custom-menu-item {
     height: 42px;
     line-height: 42px;
-    margin: 2px 8px;
-    border-radius: 7px;
+    margin: 3px 10px;
+    padding: 0 12px !important;
+    border-radius: 10px;
     transition: all 0.18s ease;
 
     .item-title {
       font-size: 13.5px;
       letter-spacing: 0.2px;
+      font-weight: 500;
     }
 
     &:hover {
-      background-color: #1E293B !important;
-      color: #E2E8F0 !important;
-      transform: translateX(2px);
+      background-color: rgba(255, 255, 255, 0.07) !important;
+      color: #F8FAFC !important;
     }
 
     &.is-active {
-      background: linear-gradient(90deg, #0D7A6F 0%, #0A645B 100%) !important;
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.92) 0%, rgba(10, 100, 91, 0.96) 100%) !important;
       color: #FFFFFF !important;
       font-weight: 600;
-      box-shadow: 0 2px 8px rgba(13, 122, 111, 0.35);
+      box-shadow: 0 6px 16px rgba(13, 148, 136, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18);
       position: relative;
 
       &::before {
         content: '';
         position: absolute;
-        left: -8px;
-        top: 6px;
-        bottom: 6px;
+        left: -10px;
+        top: 8px;
+        bottom: 8px;
         width: 3.5px;
-        background-color: #2DD4BF;
+        background-color: #5EEAD4;
         border-radius: 0 4px 4px 0;
       }
     }
   }
 }
 
+.is-collapsed .sidebar-menu .custom-menu-item {
+  margin: 4px 10px;
+  padding: 0 !important;
+  justify-content: center;
+}
+
 .menu-group-title {
-  padding: 12px 16px 4px 16px;
+  padding: 12px 18px 4px 18px;
   font-size: 11px;
   color: #64748B;
   font-weight: 700;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
 }
 
 .sidebar-bottom-actions {
-  padding: 10px 10px 12px;
-  border-top: 1px solid #1E293B;
-  background-color: #020617;
+  padding: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(2, 6, 23, 0.55);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -328,45 +368,66 @@ const openScreen = () => {
   .workspace-capsule {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 7px 10px;
-    background: #0F172A;
-    border: 1px solid #1E293B;
-    border-radius: 8px;
+    gap: 10px;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
     cursor: pointer;
     transition: all 0.2s;
 
     &:hover {
-      background: #1E293B;
-      border-color: #0D7A6F;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(45, 212, 191, 0.45);
     }
 
-    .ws-emoji {
-      font-size: 16px;
+    .ws-icon-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #5EEAD4;
+      background: rgba(13, 148, 136, 0.22);
+      border: 1px solid rgba(94, 234, 212, 0.28);
+
+      &.admin {
+        color: #FCD34D;
+        background: rgba(245, 158, 11, 0.2);
+        border-color: rgba(252, 211, 77, 0.28);
+      }
     }
 
     .ws-meta {
       flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      line-height: 1.2;
+      line-height: 1.25;
 
       .ws-title {
         font-size: 12.5px;
         font-weight: 700;
         color: #F8FAFC;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .ws-sub {
-        font-size: 10.5px;
+        font-size: 11px;
         color: #94A3B8;
         white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
     }
 
     .switch-arrow {
       color: #64748B;
       font-size: 12px;
+      flex-shrink: 0;
     }
   }
 
@@ -377,10 +438,10 @@ const openScreen = () => {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background-color: #0F172A;
-    color: #2DD4BF;
-    border: 1px solid rgba(45, 212, 191, 0.25);
-    border-radius: 6px;
+    background: rgba(13, 148, 136, 0.14);
+    color: #5EEAD4;
+    border: 1px solid rgba(94, 234, 212, 0.25);
+    border-radius: 9px;
     font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
@@ -395,20 +456,26 @@ const openScreen = () => {
     }
 
     &:hover {
-      background-color: #1E293B;
-      border-color: #2DD4BF;
+      background: rgba(13, 148, 136, 0.28);
+      border-color: #5EEAD4;
+      color: #FFFFFF;
     }
   }
+}
+
+.is-collapsed .sidebar-bottom-actions .workspace-capsule {
+  justify-content: center;
+  padding: 6px;
 }
 </style>
 
 <style lang="scss">
 .workspace-switcher-popover {
-  background: #0F172A !important;
-  border: 1px solid #334155 !important;
+  background: #0B1926 !important;
+  border: 1px solid rgba(94, 234, 212, 0.22) !important;
   padding: 8px !important;
-  border-radius: 10px !important;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 32px rgba(2, 6, 23, 0.45) !important;
 
   .workspace-popup-menu {
     display: flex;
@@ -427,18 +494,31 @@ const openScreen = () => {
       align-items: center;
       gap: 10px;
       padding: 8px 10px;
-      border-radius: 6px;
+      border-radius: 8px;
       cursor: pointer;
       transition: background 0.15s;
 
-      .item-emoji {
-        font-size: 16px;
+      .item-icon-box {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #5EEAD4;
+        background: rgba(13, 148, 136, 0.2);
+
+        &.admin {
+          color: #FCD34D;
+          background: rgba(245, 158, 11, 0.18);
+        }
       }
+
       .item-info {
         flex: 1;
         display: flex;
         flex-direction: column;
-        line-height: 1.2;
+        line-height: 1.25;
 
         .item-name {
           font-size: 13px;
@@ -452,16 +532,16 @@ const openScreen = () => {
       }
 
       .check-icon {
-        color: #2DD4BF;
+        color: #5EEAD4;
         font-weight: bold;
       }
 
       &:hover {
-        background: #1E293B;
+        background: rgba(255, 255, 255, 0.06);
       }
 
       &.active {
-        background: #134E4A;
+        background: rgba(13, 148, 136, 0.28);
         .item-name {
           color: #5EEAD4;
         }

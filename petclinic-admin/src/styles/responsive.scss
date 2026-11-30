@@ -1,0 +1,127 @@
+// ==============================================================================
+// 🐾 小萌宠门诊 (MediPaw Clinic) · 全端流体设计系统与跨设备适配层
+// 解决：高分屏缩放 (125%~200%)、小屏笔记本、平板、超宽屏及移动端浏览器的结构与字体适配
+// ==============================================================================
+
+:root {
+  /* 流体间距与尺寸令牌 (随视口平滑缩放) */
+  --mp-space-page-x: clamp(12px, 1.6vw, 24px);
+  --mp-space-page-y: clamp(12px, 1.4vw, 20px);
+  --mp-space-gap: clamp(10px, 1.1vw, 18px);
+  --mp-card-pad: clamp(12px, 1.3vw, 20px);
+  --mp-radius-shell: 18px;
+  --mp-radius-card: 14px;
+  --mp-radius-pill: 9999px;
+  --mp-header-h: clamp(54px, 5.5vh, 62px);
+
+  /* MediPaw Aura 层次表面色彩系统 */
+  --mp-aura-canvas: #F4F6F3;
+  --mp-aura-surface: rgba(255, 255, 255, 0.94);
+  --mp-aura-surface-solid: #FFFFFF;
+  --mp-aura-glass: rgba(255, 255, 255, 0.78);
+  --mp-aura-border: rgba(15, 23, 42, 0.08);
+  --mp-aura-border-strong: rgba(13, 122, 111, 0.24);
+  --mp-aura-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  --mp-aura-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --mp-aura-shadow-glow: 0 8px 28px rgba(13, 122, 111, 0.14);
+
+  /* 品牌梯度 */
+  --mp-brand-grad: linear-gradient(135deg, #0D7A6F 0%, #149686 55%, #0A645B 100%);
+  --mp-amber-grad: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+}
+
+/* 柔和环境光背景画布 (替代平铺单调灰底) */
+.mp-aura-bg {
+  background-color: var(--mp-aura-canvas);
+  background-image:
+    radial-gradient(64% 48% at 6% 4%, rgba(20, 184, 166, 0.08) 0%, rgba(20, 184, 166, 0) 70%),
+    radial-gradient(48% 42% at 96% 92%, rgba(245, 158, 11, 0.06) 0%, rgba(245, 158, 11, 0) 72%);
+  background-attachment: fixed;
+}
+
+/* 新版悬浮玻璃卡片规范 (Bento Surface) */
+.mp-card,
+.med-card {
+  background: var(--mp-aura-surface);
+  border: 1px solid var(--mp-aura-border);
+  border-radius: var(--mp-radius-card);
+  box-shadow: var(--mp-aura-shadow-sm);
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
+}
+
+.mp-card:hover {
+  border-color: rgba(13, 122, 111, 0.22);
+  box-shadow: var(--mp-aura-shadow-md);
+}
+
+/* 通用自适应工具栏容器：确保搜索框与操作按钮在窄屏/放大模式下自动折行不截断 */
+.mp-toolbar-flex {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+/* 通用表格横滑安全外壳 */
+.mp-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 移动端/窄屏下 Element Plus 对话框、抽屉与表格自适应 */
+@media (max-width: 1200px) {
+  .app-container {
+    padding: 14px 16px !important;
+  }
+}
+
+@media (max-width: 960px) {
+  .app-container {
+    padding: 12px !important;
+  }
+
+  .el-dialog {
+    width: min(94vw, 680px) !important;
+    margin: 4vh auto !important;
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .el-dialog__body {
+    overflow-y: auto;
+  }
+
+  .el-drawer {
+    max-width: 94vw !important;
+  }
+
+  .el-message-box {
+    max-width: 92vw !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .el-card__header,
+  .el-card__body {
+    padding: 12px !important;
+  }
+
+  .el-table {
+    font-size: 12.5px;
+  }
+
+  .el-pagination {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    justify-content: center;
+  }
+}
+
+/* 移动端抽屉菜单外壳覆盖 */
+.mp-mobile-nav-drawer .el-drawer__body {
+  padding: 0 !important;
+  background: #0B1420 !important;
+}

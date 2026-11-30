@@ -415,14 +415,22 @@ const handleSendSingleRecall = (row) => {
   ElMessage.success(`已向 ${row.ownerName} (${row.petName}) 单独发送疫苗预约提醒短信`)
 }
 
+let chartResizeObserver = null
+const resizeCharts = () => {
+  comboChartInstance?.resize()
+  donutChartInstance?.resize()
+}
+
 onMounted(() => {
   nextTick(() => {
     initComboChart()
     updateDonutChart()
-    window.addEventListener('resize', () => {
-      comboChartInstance?.resize()
-      donutChartInstance?.resize()
-    })
+    window.addEventListener('resize', resizeCharts)
+    if (typeof ResizeObserver !== 'undefined') {
+      chartResizeObserver = new ResizeObserver(() => resizeCharts())
+      if (comboChartRef.value) chartResizeObserver.observe(comboChartRef.value)
+      if (donutChartRef.value) chartResizeObserver.observe(donutChartRef.value)
+    }
   })
 })
 </script>
@@ -431,24 +439,30 @@ onMounted(() => {
 .medipaw-admin-dashboard-layout {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 18px;
-  background-color: var(--el-bg-color-page);
+  gap: 16px;
+  padding: var(--mp-space-page-y, 16px) var(--mp-space-page-x, 20px);
+  max-width: 1680px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 .admin-top-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 18px;
-  background: #ffffff;
-  border-radius: 10px;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  border-radius: var(--mp-radius-card, 14px);
 
   .bar-left {
+    min-width: 0;
+    flex: 1 1 280px;
+
     h2 {
       margin: 0 0 4px 0;
-      font-size: 16px;
-      font-weight: 700;
+      font-size: clamp(16px, 1.4vw, 19px);
+      font-weight: 800;
       color: #0F172A;
     }
     .sub-desc {
@@ -459,21 +473,21 @@ onMounted(() => {
 
   .bar-right {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
   }
 }
 
-/* KPI Row */
+/* KPI Row：桌面/中屏对称4列 -> 平板2列 -> 窄屏1列 */
 .kpi-grid-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 
   .kpi-metric-card {
-    background: #ffffff;
-    border-radius: 10px;
-    padding: 14px 16px;
+    border-radius: var(--mp-radius-card, 14px);
+    padding: 16px 18px;
 
     .kpi-head {
       display: flex;
@@ -648,6 +662,34 @@ onMounted(() => {
       color: #DC2626;
       font-weight: 700;
     }
+  }
+}
+
+@media (max-width: 1120px) {
+  .kpi-grid-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts-7-5-row {
+    grid-template-columns: 1fr;
+  }
+
+  .action-dual-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .kpi-grid-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .charts-7-5-row .chart-box .chart-head,
+  .action-dual-row .action-card .action-card-head {
+    flex-wrap: wrap;
+    gap: 10px;
   }
 }
 </style>

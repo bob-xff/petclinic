@@ -133,12 +133,14 @@
       <!-- 右侧: 宠物防应激与就医温馨提示条 -->
       <div class="pet-warmth-marquee-card">
         <div class="warmth-tag">🐾 医院关怀</div>
-        <div class="marquee-content-scroller">
-          <span class="marquee-item">🐱 猫咪候诊建议使用透气毛巾遮挡航空箱，避免视线直接对视以缓解紧张应激反应。</span>
-          <span class="marquee-divider">|</span>
-          <span class="marquee-item">📱 微信打开「小萌宠门诊」小程序可随时查看实时排队进度；本院实行先诊后付，诊疗完成后手机扫码即可结算。</span>
-          <span class="marquee-divider">|</span>
-          <span class="marquee-item">🐶 犬类就诊请全程佩戴牵引绳，若宠物有易应激攻击倾向请提前告知前台医护保定。</span>
+        <div class="marquee-viewport">
+          <div class="marquee-content-scroller">
+            <span class="marquee-item">🐱 猫咪候诊建议使用透气毛巾遮挡航空箱，避免视线直接对视以缓解紧张应激反应。</span>
+            <span class="marquee-divider">|</span>
+            <span class="marquee-item">📱 微信打开「小萌宠门诊」小程序可随时查看实时排队进度；本院实行先诊后付，诊疗完成后手机扫码即可结算。</span>
+            <span class="marquee-divider">|</span>
+            <span class="marquee-item">🐶 犬类就诊请全程佩戴牵引绳，若宠物有易应激攻击倾向请提前告知前台医护保定。</span>
+          </div>
         </div>
       </div>
     </footer>
@@ -255,48 +257,56 @@ onUnmounted(() => {
 
 <style scoped lang="scss">
 .medipaw-screen-viewport {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
-  background: radial-gradient(circle at 50% 0%, #133842 0%, #0B1E24 75%);
+  background:
+    radial-gradient(60% 45% at 50% 0%, rgba(20, 184, 166, 0.22) 0%, transparent 65%),
+    radial-gradient(45% 40% at 90% 95%, rgba(245, 158, 11, 0.1) 0%, transparent 65%),
+    #07151A;
   color: #F8FAFC;
-  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  overflow: hidden;
+  font-family: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei', sans-serif;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   box-sizing: border-box;
 }
 
-/* 顶部通栏 (108px) */
+/* 顶部通栏 (流体高度，支持多分辨率与缩放折行) */
 .screen-top-bar {
-  height: 108px;
-  padding: 0 36px;
+  min-height: clamp(72px, 10vh, 104px);
+  padding: clamp(10px, 1.4vw, 18px) clamp(14px, 2.5vw, 36px);
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid rgba(94, 234, 212, 0.12);
-  background: rgba(11, 30, 36, 0.6);
-  backdrop-filter: blur(8px);
+  gap: 12px 20px;
+  border-bottom: 1px solid rgba(94, 234, 212, 0.14);
+  background: rgba(7, 21, 26, 0.72);
+  backdrop-filter: blur(12px);
   flex-shrink: 0;
 
   .brand-left {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: clamp(10px, 1.2vw, 16px);
+    min-width: 0;
 
     .brand-titles {
+      min-width: 0;
       .main-title {
         margin: 0;
-        font-size: 26px;
+        font-size: clamp(17px, 1.85vw, 26px);
         font-weight: 800;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
         color: #F8FAFC;
       }
       .sub-title {
-        font-size: 11px;
-        letter-spacing: 0.14em;
+        display: block;
+        font-size: clamp(9px, 0.8vw, 11px);
+        letter-spacing: 0.12em;
         color: #5EEAD4;
       }
     }
@@ -304,14 +314,15 @@ onUnmounted(() => {
 
   .status-right {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 18px;
+    gap: clamp(8px, 1.2vw, 18px);
 
     .network-status-pill {
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 20px;
       background: rgba(255, 255, 255, 0.06);
       font-size: 12px;
@@ -335,9 +346,10 @@ onUnmounted(() => {
       padding: 6px 14px;
       border-radius: 20px;
       background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.16);
       color: #E2E8F0;
       font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
       transition: all 0.2s ease;
 
@@ -359,10 +371,10 @@ onUnmounted(() => {
       align-items: flex-end;
 
       .clock-time {
-        font-size: 30px;
+        font-size: clamp(20px, 2.2vw, 32px);
         font-weight: 800;
         color: #2DD4BF;
-        line-height: 1.1;
+        line-height: 1.08;
       }
       .clock-date {
         font-size: 12px;
@@ -372,77 +384,86 @@ onUnmounted(() => {
   }
 }
 
-/* 中部 3 诊室舞台 (74%) */
+/* 中部 3 诊室舞台 (流体栅格：桌面3列 -> 窄屏/缩放自动折叠为自适应网格) */
 .rooms-stage-grid {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 28px;
-  padding: 24px 36px;
-  overflow: hidden;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.8vw, 28px);
+  padding: clamp(14px, 1.8vw, 24px) clamp(14px, 2.5vw, 36px);
+  min-height: 0;
 
   .glass-room-card {
-    background: rgba(17, 45, 53, 0.78);
-    border: 1px solid rgba(94, 234, 212, 0.16);
+    background: linear-gradient(180deg, rgba(19, 50, 60, 0.82) 0%, rgba(12, 32, 39, 0.88) 100%);
+    border: 1px solid rgba(94, 234, 212, 0.18);
     border-radius: 20px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(12px);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(14px);
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    min-height: 360px;
     transition: all 0.3s ease;
 
     &.is-calling {
       border-color: #F59E0B;
-      box-shadow: 0 0 24px rgba(245, 158, 11, 0.35);
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.32), inset 0 1px 0 rgba(252, 211, 77, 0.25);
     }
 
     .room-card-head {
-      padding: 16px 22px;
-      background: rgba(0, 0, 0, 0.2);
-      border-bottom: 1px solid rgba(94, 234, 212, 0.1);
+      padding: clamp(12px, 1.2vw, 18px) clamp(14px, 1.5vw, 22px);
+      background: rgba(0, 0, 0, 0.22);
+      border-bottom: 1px solid rgba(94, 234, 212, 0.12);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
 
       .room-name-box {
         display: flex;
         align-items: center;
         gap: 10px;
+        min-width: 0;
 
         .room-indicator-light {
           width: 10px;
           height: 10px;
           border-radius: 50%;
+          flex-shrink: 0;
           background: #2DD4BF;
           box-shadow: 0 0 10px #2DD4BF;
         }
 
         .room-name {
           margin: 0;
-          font-size: 20px;
-          font-weight: 700;
+          font-size: clamp(16px, 1.4vw, 21px);
+          font-weight: 800;
           color: #F8FAFC;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
       }
 
       .room-doctor-box {
-        font-size: 14px;
+        font-size: clamp(12px, 1vw, 14px);
         color: #94A3B8;
         display: flex;
         align-items: center;
         gap: 6px;
+        white-space: nowrap;
       }
     }
 
     .calling-hero-container {
-      height: 48%;
-      padding: 20px;
+      flex: 0 0 auto;
+      min-height: clamp(168px, 24vh, 250px);
+      padding: clamp(14px, 1.6vw, 22px);
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      border-bottom: 1px dashed rgba(94, 234, 212, 0.15);
+      border-bottom: 1px dashed rgba(94, 234, 212, 0.16);
 
       .calling-patient-content {
         display: flex;
@@ -461,38 +482,41 @@ onUnmounted(() => {
           color: #FCD34D;
           font-size: 13px;
           font-weight: 600;
-          margin-bottom: 14px;
+          margin-bottom: 12px;
           animation: mp-pulse-glow 2s infinite ease-in-out;
         }
 
         .ticket-hero-row {
           display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
           align-items: baseline;
-          gap: 14px;
-          margin-bottom: 12px;
+          gap: 10px 14px;
+          margin-bottom: 10px;
 
           .big-ticket-no {
-            font-size: 80px;
+            font-size: clamp(42px, 4.8vw, 80px);
             font-weight: 900;
             color: #F59E0B;
             line-height: 1;
-            text-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+            text-shadow: 0 0 22px rgba(245, 158, 11, 0.38);
           }
 
           .species-silhouette {
-            font-size: 42px;
+            font-size: clamp(26px, 2.8vw, 42px);
           }
 
           .masked-pet-name {
-            font-size: 46px;
+            font-size: clamp(24px, 2.8vw, 44px);
             font-weight: 800;
             color: #F8FAFC;
           }
         }
 
         .patient-direct-guide {
-          font-size: 15px;
+          font-size: clamp(13px, 1.05vw, 15px);
           color: #94A3B8;
+          text-align: center;
           strong {
             color: #2DD4BF;
           }
@@ -506,14 +530,14 @@ onUnmounted(() => {
         gap: 8px;
         color: #64748B;
 
-        .empty-icon { font-size: 36px; }
-        .empty-label { font-size: 16px; }
+        .empty-icon { font-size: 34px; }
+        .empty-label { font-size: 15px; }
       }
     }
 
     .waiting-queue-container {
       flex: 1;
-      padding: 16px 22px;
+      padding: clamp(12px, 1.2vw, 18px) clamp(14px, 1.5vw, 22px);
       display: flex;
       flex-direction: column;
 
@@ -538,14 +562,16 @@ onUnmounted(() => {
           display: flex;
           align-items: center;
           padding: 8px 12px;
-          background: rgba(255, 255, 255, 0.04);
-          border-radius: 8px;
-          font-size: 15px;
+          background: rgba(255, 255, 255, 0.045);
+          border: 1px solid rgba(255, 255, 255, 0.05);
+          border-radius: 10px;
+          font-size: clamp(13.5px, 1.05vw, 15px);
 
           .wait-ticket {
             font-weight: 700;
             color: #5EEAD4;
-            width: 70px;
+            width: 68px;
+            flex-shrink: 0;
           }
 
           .wait-icon {
@@ -555,8 +581,12 @@ onUnmounted(() => {
 
           .wait-name {
             flex: 1;
+            min-width: 0;
             color: #F8FAFC;
             font-weight: 600;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
           }
 
           .wait-tag {
@@ -566,11 +596,13 @@ onUnmounted(() => {
             background: rgba(245, 158, 11, 0.25);
             color: #FCD34D;
             border: 1px solid #F59E0B;
+            white-space: nowrap;
           }
 
           .wait-mins {
             font-size: 12px;
             color: #64748B;
+            white-space: nowrap;
           }
         }
 
@@ -585,23 +617,24 @@ onUnmounted(() => {
   }
 }
 
-/* 底部双功能信息带 (16%) */
+/* 底部双功能信息带 */
 .screen-footer-band {
-  height: 90px;
-  margin: 0 36px 20px 36px;
+  min-height: 76px;
+  margin: 0 clamp(14px, 2.5vw, 36px) clamp(14px, 1.8vw, 22px);
   display: grid;
   grid-template-columns: 4fr 6fr;
-  gap: 20px;
+  gap: 16px;
   flex-shrink: 0;
 
   .overdue-recall-card {
-    background: rgba(127, 29, 29, 0.4);
-    border: 1px solid rgba(239, 68, 68, 0.35);
-    border-radius: 12px;
-    padding: 0 16px;
+    background: rgba(127, 29, 29, 0.42);
+    border: 1px solid rgba(239, 68, 68, 0.38);
+    border-radius: 14px;
+    padding: 12px 16px;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 10px 12px;
     overflow: hidden;
 
     .recall-icon-badge {
@@ -610,15 +643,16 @@ onUnmounted(() => {
       gap: 6px;
       color: #F87171;
       font-size: 13px;
+      font-weight: 600;
       white-space: nowrap;
     }
 
     .recall-marquee-text {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 8px;
       font-size: 13px;
-      white-space: nowrap;
 
       .passed-ticket-chip {
         background: rgba(220, 38, 38, 0.3);
@@ -637,10 +671,10 @@ onUnmounted(() => {
   }
 
   .pet-warmth-marquee-card {
-    background: rgba(17, 45, 53, 0.6);
-    border: 1px solid rgba(94, 234, 212, 0.15);
-    border-radius: 12px;
-    padding: 0 16px;
+    background: rgba(17, 45, 53, 0.65);
+    border: 1px solid rgba(94, 234, 212, 0.16);
+    border-radius: 14px;
+    padding: 12px 16px;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -652,15 +686,22 @@ onUnmounted(() => {
       color: #5EEAD4;
       font-size: 12px;
       padding: 3px 8px;
-      border-radius: 4px;
+      border-radius: 6px;
       white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .marquee-viewport {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
     }
 
     .marquee-content-scroller {
       display: flex;
       align-items: center;
       gap: 12px;
-      font-size: 12px;
+      font-size: 12.5px;
       color: #CBD5E1;
       white-space: nowrap;
       animation: marquee-roll 35s linear infinite;
@@ -669,6 +710,24 @@ onUnmounted(() => {
         color: #475569;
       }
     }
+  }
+}
+
+/* 响应式：高倍缩放 / 720p 投影 / 平板 / 竖屏设备 */
+@media (max-width: 1180px) {
+  .rooms-stage-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  }
+
+  .screen-footer-band {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  .screen-top-bar .status-right .screen-clock-box {
+    display: none;
   }
 }
 

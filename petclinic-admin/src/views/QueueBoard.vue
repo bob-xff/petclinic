@@ -234,30 +234,38 @@ onMounted(() => {
 <style scoped lang="scss">
 .board-top-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  background-color: #ffffff;
+  gap: 12px 16px;
+  background: var(--mp-aura-surface, #ffffff);
   padding: 16px 20px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 20px;
+  border-radius: var(--mp-radius-card, 14px);
+  border: 1px solid var(--mp-aura-border, #e2e8f0);
+  box-shadow: var(--mp-aura-shadow-sm);
+  margin-bottom: 18px;
 
   .title-zone {
+    min-width: 0;
+    flex: 1 1 260px;
+
     h2 {
       margin: 0 0 4px 0;
-      font-size: 18px;
+      font-size: clamp(16px, 1.4vw, 19px);
+      font-weight: 800;
       color: #0f172a;
     }
     .sub-text {
-      font-size: 13px;
+      font-size: 12.5px;
       color: #64748b;
     }
   }
 
   .action-zone {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 
     .ws-tag {
       font-weight: 600;
@@ -266,14 +274,31 @@ onMounted(() => {
 }
 
 .panels-row {
-  margin-bottom: 20px;
+  margin-bottom: 18px;
+  row-gap: 14px;
 }
 
 .missed-table-card {
+  border-radius: var(--mp-radius-card, 14px);
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .header-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
   .tip-text {
     font-size: 12px;
     color: #94a3b8;
-    margin-left: 10px;
     font-weight: normal;
   }
 

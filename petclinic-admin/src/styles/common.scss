@@ -14,8 +14,8 @@ html,
 body {
   margin: 0;
   padding: 0;
-  height: 100%;
-  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  min-height: 100%;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
   color: $text-primary;
   background-color: $bg-color-page;
   -webkit-font-smoothing: antialiased;
@@ -23,7 +23,7 @@ body {
 }
 
 #app {
-  height: 100%;
+  min-height: 100dvh;
 }
 
 // 临床等宽数字强制要求 (票号、金额、体重、时段)
@@ -37,10 +37,13 @@ body {
   font-feature-settings: "tnum";
 }
 
-// 统一应用内容容器
+// 统一应用内容容器 (流体边距，支持多屏与高DPI缩放)
 .app-container {
-  padding: 16px 20px;
-  min-height: calc(100vh - #{$navbar-height});
+  padding: var(--mp-space-page-y, 16px) var(--mp-space-page-x, 20px);
+  min-height: calc(100dvh - var(--mp-header-h, 58px));
+  max-width: 1680px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 // 统一白色卡片容器

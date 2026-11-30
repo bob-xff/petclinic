@@ -111,8 +111,11 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "小萌宠门诊 · MediPaw",
-    "navigationBarBackgroundColor": "#FAF8F5",
-    "backgroundColor": "#FAF8F5"
+    "navigationBarBackgroundColor": "#F4F6F3",
+    "backgroundColor": "#F4F6F3",
+    "rpxCalcMaxDeviceWidth": 500,
+    "rpxCalcBaseDeviceWidth": 375,
+    "rpxCalcIncludeWidth": 750
   },
   "tabBar": {
     "color": "#64748B",

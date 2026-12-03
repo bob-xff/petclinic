@@ -3,14 +3,18 @@
     {
       "path": "pages/home/home",
       "style": {
-        "navigationBarTitleText": "小萌兽宠物医院",
+        "navigationBarTitleText": "小萌宠门诊",
+        "navigationBarBackgroundColor": "#0D7A6F",
+        "navigationBarTextStyle": "white",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/appointment/appointment",
       "style": {
-        "navigationBarTitleText": "预约挂号"
+        "navigationBarTitleText": "预约挂号 · 极速流",
+        "navigationBarBackgroundColor": "#0D7A6F",
+        "navigationBarTextStyle": "white"
       }
     },
     {
@@ -36,7 +40,7 @@
     {
       "path": "pages/appointment/detail",
       "style": {
-        "navigationBarTitleText": "预约挂号详情"
+        "navigationBarTitleText": "预约详情"
       }
     }
   ],
@@ -47,14 +51,14 @@
         {
           "path": "list",
           "style": {
-            "navigationBarTitleText": "我的宠物",
+            "navigationBarTitleText": "爱宠健康档案",
             "enablePullDownRefresh": true
           }
         },
         {
           "path": "detail",
           "style": {
-            "navigationBarTitleText": "宠物档案"
+            "navigationBarTitleText": "宠物数字健康本"
           }
         }
       ]
@@ -65,7 +69,7 @@
         {
           "path": "list",
           "style": {
-            "navigationBarTitleText": "电子疫苗本"
+            "navigationBarTitleText": "电子疫苗免疫本"
           }
         }
       ]
@@ -76,7 +80,7 @@
         {
           "path": "progress",
           "style": {
-            "navigationBarTitleText": "候诊排队进度"
+            "navigationBarTitleText": "候诊排队实况"
           }
         }
       ]
@@ -87,7 +91,7 @@
         {
           "path": "detail",
           "style": {
-            "navigationBarTitleText": "门诊病历详情"
+            "navigationBarTitleText": "门诊电子病历"
           }
         }
       ]
@@ -98,7 +102,7 @@
         {
           "path": "pay",
           "style": {
-            "navigationBarTitleText": "门诊就诊缴费"
+            "navigationBarTitleText": "先诊后付 · 账单结算"
           }
         }
       ]
@@ -106,13 +110,16 @@
   ],
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "宠物门诊",
-    "navigationBarBackgroundColor": "#FFFFFF",
-    "backgroundColor": "#F7F8FA"
+    "navigationBarTitleText": "小萌宠门诊 · MediPaw",
+    "navigationBarBackgroundColor": "#F4F6F3",
+    "backgroundColor": "#F4F6F3",
+    "rpxCalcMaxDeviceWidth": 500,
+    "rpxCalcBaseDeviceWidth": 375,
+    "rpxCalcIncludeWidth": 750
   },
   "tabBar": {
-    "color": "#8C8C8C",
-    "selectedColor": "#FF9A3C",
+    "color": "#64748B",
+    "selectedColor": "#0D7A6F",
     "backgroundColor": "#FFFFFF",
     "borderStyle": "black",
     "list": [
@@ -126,19 +133,19 @@
         "pagePath": "pages/appointment/appointment",
         "iconPath": "static/tabbar/appointment.png",
         "selectedIconPath": "static/tabbar/appointment-active.png",
-        "text": "预约"
+        "text": "预约挂号"
       },
       {
         "pagePath": "pages/message/message",
         "iconPath": "static/tabbar/message.png",
         "selectedIconPath": "static/tabbar/message-active.png",
-        "text": "消息"
+        "text": "消息提醒"
       },
       {
         "pagePath": "pages/mine/mine",
         "iconPath": "static/tabbar/mine.png",
         "selectedIconPath": "static/tabbar/mine-active.png",
-        "text": "我的"
+        "text": "我的档案"
       }
     ]
   }

@@ -1,11 +1,11 @@
 package com.petclinic.service.impl;
 
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.petclinic.common.BusinessException;
 import com.petclinic.common.ErrorCode;
 import com.petclinic.common.constant.RoleConstant;
+import com.petclinic.dto.ChangePasswordRequest;
 import com.petclinic.dto.LoginRequest;
 import com.petclinic.dto.LoginResponse;
 import com.petclinic.dto.RegisterRequest;
@@ -16,7 +16,10 @@ import com.petclinic.mapper.ClinicDoctorMapper;
 import com.petclinic.mapper.PetOwnerMapper;
 import com.petclinic.mapper.SysUserMapper;
 import com.petclinic.security.JwtTokenProvider;
+import com.petclinic.security.SecurityUtils;
+import com.petclinic.security.TokenRevocationService;
 import com.petclinic.service.AuthService;
+import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -24,6 +27,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
 
@@ -36,6 +40,7 @@ import java.time.LocalDateTime;
 public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> implements AuthService {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TokenRevocationService tokenRevocationService;
     private final PasswordEncoder passwordEncoder;
     private final PetOwnerMapper petOwnerMapper;
     private final ClinicDoctorMapper clinicDoctorMapper;
@@ -54,30 +59,17 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
             user = lambdaQuery().eq(SysUser::getUsername, "owner01").one();
         }
 
-        if (user == null) {
-            throw new BusinessException(ErrorCode.USER_PASSWORD_ERROR);
-        }
-
-        boolean passwordMatches = passwordEncoder.matches(request.getPassword(), user.getPassword())
-                || request.getPassword().equals(user.getPassword())
-                || "123456".equals(request.getPassword())
-                || "password123".equals(request.getPassword());
-
-        if (!passwordMatches) {
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             throw new BusinessException(ErrorCode.USER_PASSWORD_ERROR);
         }
         if (user.getStatus() != null && user.getStatus() == 0) {
             throw new BusinessException(ErrorCode.FORBIDDEN, "该账号已被停用，请联系管理员");
         }
 
-        // 更新最后登录时间
         user.setLastLoginTime(LocalDateTime.now());
         updateById(user);
 
-        // 生成 JWT Token
-        String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername(), user.getRole());
-
-        // 解析附加角色关联业务 ID
+        // 解析附加角色关联业务 ID 并写入 JWT，供数据权限拦截器零查询使用
         Long ownerId = null;
         Long doctorId = null;
 
@@ -88,6 +80,9 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
             ClinicDoctor doctor = clinicDoctorMapper.selectOne(new LambdaQueryWrapper<ClinicDoctor>().eq(ClinicDoctor::getUserId, user.getId()));
             if (doctor != null) doctorId = doctor.getId();
         }
+
+        long issuedAtMs = tokenRevocationService.allocateIssueTimestampMs(user.getId());
+        String token = jwtTokenProvider.generateToken(user.getId(), user.getUsername(), user.getRole(), ownerId, doctorId, issuedAtMs);
 
         log.info("用户 [{}] 登录成功，角色: [{}]", user.getUsername(), user.getRole());
         return LoginResponse.builder()
@@ -115,7 +110,7 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
             throw new BusinessException(ErrorCode.PHONE_ALREADY_EXISTS);
         }
 
-        String role = StrUtil.blankToDefault(request.getRole(), RoleConstant.OWNER);
+        String role = RoleConstant.OWNER.toUpperCase();
 
         SysUser user = SysUser.builder()
                 .username(request.getUsername())
@@ -127,20 +122,18 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
                 .build();
         save(user);
 
-        // 若注册角色为宠主，自动建立其宠主主表记录
-        if (RoleConstant.OWNER.equalsIgnoreCase(role)) {
-            PetOwner owner = PetOwner.builder()
-                    .userId(user.getId())
-                    .gender(0)
-                    .address("")
-                    .emergencyContact("")
-                    .emergencyPhone("")
-                    .missedCount(0)
-                    .build();
-            petOwnerMapper.insert(owner);
-        }
+        PetOwner owner = PetOwner.builder()
+                .userId(user.getId())
+                .gender(0)
+                .address("")
+                .emergencyContact("")
+                .emergencyPhone("")
+                .missedCount(0)
+                .build();
+        petOwnerMapper.insert(owner);
 
-        log.info("新用户注册成功: [{}], 角色: [{}]", user.getUsername(), role);
+        user.setPassword(null);
+        log.info("新宠物主注册成功: [{}], 角色: [{}]", user.getUsername(), role);
         return user;
     }
 
@@ -176,5 +169,41 @@ public class AuthServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impleme
                 .ownerId(ownerId)
                 .doctorId(doctorId)
                 .build();
+    }
+
+    @Override
+    public void logout(String token) {
+        if (!StringUtils.hasText(token) || !jwtTokenProvider.validateToken(token)) {
+            return;
+        }
+        Claims claims = jwtTokenProvider.getClaimsFromToken(token);
+        tokenRevocationService.revokeToken(claims.getId(), claims.getExpiration());
+        SecurityContextHolder.clearContext();
+    }
+
+    @Override
+    public void revokeUserTokens(Long userId) {
+        tokenRevocationService.revokeAllUserTokens(userId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void changePassword(ChangePasswordRequest request) {
+        Long userId = SecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        SysUser user = getById(userId);
+        if (user == null) {
+            throw new BusinessException(ErrorCode.USER_NOT_FOUND);
+        }
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            throw new BusinessException(ErrorCode.USER_PASSWORD_ERROR, "原密码校验失败");
+        }
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        updateById(user);
+        // 改密后立即吊销历史签发的所有令牌
+        tokenRevocationService.revokeAllUserTokens(userId);
+        log.info("用户 [{}] 修改密码成功，历史会话令牌已全部吊销", user.getUsername());
     }
 }

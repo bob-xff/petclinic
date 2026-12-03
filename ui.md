@@ -71,7 +71,7 @@
 
 #### 页面 1：宠物主端首页（多宠卡片 + 智慧提醒 + 快捷入口）
 * **布局结构**：
-  1. **顶部品牌栏**：左侧“萌宠智医”Logo + 当前门店名；右侧消息铃铛（带红点）。
+  1. **顶部品牌栏**：左侧“小萌宠门诊”Logo + 当前门店名；右侧消息铃铛（带红点）。
   2. **多宠档案切换主卡（Hero Card）**：渐变医疗青卡片，支持左右滑动切换宠物（如“豆豆 · 柯基 · 2岁3个月 · 11.4kg”），右上角“切换宠物 ⇄”胶囊，卡片底部内嵌“过敏史：无 | 绝育：已绝育”标签。
   3. **智能待办横幅（动态显示）**：橙色渐变提醒条（如“🔔 豆豆的狂犬疫苗还有 5 天到期，点击预约”或“🏥 排队中：内科 A003，前方还有 2 位”）。
   4. **核心功能金刚区（4列网格）**：`分时段挂号`、`电子病历`、`疫苗驱虫本`、`门诊缴费`。
@@ -79,10 +79,10 @@
 
 * **AI 描述词（Prompt）**：
 ```text
-Design a modern, clean, enterprise-grade mobile app home screen (375x812px) for a veterinary clinic platform named "萌宠智医" (PetClinic), using a "Clinical Warmth" aesthetic.
+Design a modern, clean, enterprise-grade mobile app home screen (375x812px) for a veterinary clinic platform named "小萌宠门诊" (PetClinic), using a "Clinical Warmth" aesthetic.
 Color Palette: Soft cool-gray background (#F7F8FA), primary medical teal (#0D9488), warm amber accent (#F59E0B), pure white cards (#FFFFFF) with 16px border radius and subtle soft shadows.
 Layout from top to bottom:
-1. Top header: Brand title "萌宠智医 · 中心院区" on the left, notification bell icon with a red badge on the right.
+1. Top header: Brand title "小萌宠门诊 · 中心院区" on the left, notification bell icon with a red badge on the right.
 2. Hero Pet Profile Card: A rich medical-teal gradient card (#0D9488 to #0F766E) featuring a circular avatar of a Corgi dog, pet name "豆豆", breed tag "柯基 · 2岁3个月", weight badge "11.4 kg", and a top-right pill button "切换宠物 ⇄".
 3. Smart Reminder Banner: A soft warm-amber alert card (#FFFBEB) with an icon reading "疫苗提醒：豆豆的年度联苗还有 5 天到期" and a small CTA button "去预约".
 4. Quick Action Grid (4 icons in a white rounded container): "预约挂号" (Appointment), "电子病历" (EMR), "疫苗本" (Vaccines), "门诊缴费" (Billing) with clean duo-tone teal and amber line icons.
@@ -317,7 +317,7 @@ Main Weekly Matrix Table: Clean bordered grid table.
 
 #### 页面 11：候诊大厅 3 诊室实时叫号电视大屏（`/screen`）
 * **布局结构**：
-  1. **顶部品牌与时间通栏（高度 `96px`）**：左侧医院 Logo + “萌宠智医 · 智慧门诊候诊中心”；右侧超大实时数字时钟（`2026年11月18日 星期三 10:24:35`）与 WebSocket 连接状态指示灯。
+  1. **顶部品牌与时间通栏（高度 `96px`）**：左侧医院 Logo + “小萌宠门诊 · 智慧门诊候诊中心”；右侧超大实时数字时钟（`2026年11月18日 星期三 10:24:35`）与 WebSocket 连接状态指示灯。
   2. **中部 3 诊室并行大卡（核心视觉区 · 3 等分横向卡片）**：
      * **左卡**：`1号内科诊室`（主治：李明医生）
      * **中卡**：`2号外科诊室`（主治：王芳医生）
@@ -332,7 +332,7 @@ Main Weekly Matrix Table: Clean bordered grid table.
 Design a full-screen 16:9 widescreen digital signage TV display (1920x1080px) for a modern veterinary hospital waiting room (/screen route), designed for 5-10 meter viewing distance with high contrast and strict privacy masking.
 Visual Theme: Deep midnight navy-slate background (#0B1120) with elevated slate cards (#1E293B), subtle 1px borders (#334155), glowing medical cyan (#2DD4BF), and high-visibility amber-gold (#FBBF24) for active calls.
 Layout Structure:
-1. Top Header Bar (96px): Left displays hospital logo and title "萌宠智医 · 门诊实时候诊叫号屏". Right displays a large digital clock "10:24:35 | 2026-11-18 星期三" in tabular numbers and a tiny green live-sync dot.
+1. Top Header Bar (96px): Left displays hospital logo and title "小萌宠门诊 · 门诊实时候诊叫号屏". Right displays a large digital clock "10:24:35 | 2026-11-18 星期三" in tabular numbers and a tiny green live-sync dot.
 2. Center 3-Column Clinic Room Grid (3 equal tall cards side by side):
    - Card 1: Header "1号内科诊室 · 李明医生" in medical teal. Upper highlighted box shows active call in giant bold amber digits "A003" + masked pet name "豆*" + pulsing badge "正在呼叫 · 请进诊室". Lower section "候诊队列" lists next 4 masked patients: "A004  奶* (请准备)", "A005  招*", "A006  团*", "A007  皮*".
    - Card 2: Header "2号外科诊室 · 王芳医生". Active call "B002  黑*" in giant digits, followed by waiting queue "B003  花* (请准备)", "B004  大*".

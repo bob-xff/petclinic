@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.petclinic.entity.PetInfo;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 /**
@@ -11,18 +12,11 @@ import java.util.List;
  */
 public interface PetService extends IService<PetInfo> {
 
-    /**
-     * 根据宠物主 ID 获取其所有关联宠物
-     */
     List<PetInfo> getByOwnerId(Long ownerId);
 
-    /**
-     * 分页查询宠物档案
-     */
     IPage<PetInfo> getPetPage(int pageNum, int pageSize, String keyword);
 
-    /**
-     * 更新宠物最新体重记录
-     */
-    boolean updateWeight(Long petId, java.math.BigDecimal weight);
+    IPage<PetInfo> getOwnerPetPage(Long ownerId, int pageNum, int pageSize, String keyword);
+
+    boolean updateWeight(Long petId, BigDecimal weight);
 }

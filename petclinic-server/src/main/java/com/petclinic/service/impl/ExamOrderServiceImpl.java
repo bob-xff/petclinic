@@ -1,6 +1,5 @@
 package com.petclinic.service.impl;
 
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -12,8 +11,6 @@ import com.petclinic.common.ErrorCode;
 import com.petclinic.common.constant.StatusConstant;
 import com.petclinic.dto.ExamOrderCreateRequest;
 import com.petclinic.dto.ExamReportRequest;
-import com.petclinic.entity.MedExamOrder;
-import com.petclinic.mapper.MedExamOrderMapper;
 import com.petclinic.entity.*;
 import com.petclinic.mapper.*;
 import com.petclinic.service.BillService;
@@ -26,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 检验检查申请单服务实现 (先诊后付与检验执行流转)
@@ -59,7 +58,6 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
         if (request.getPetId() == null) request.setPetId(1L);
         if (request.getOwnerId() == null) request.setOwnerId(1L);
 
-        // 项目名称与分类映射
         String finalExamName = request.getExamName();
         if (StrUtil.isBlank(finalExamName)) {
             if (request.getExamItemIds() != null && !request.getExamItemIds().isEmpty()) {
@@ -81,7 +79,6 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
         }
 
         Long finalDictId = request.getExamTypeDictId() != null ? request.getExamTypeDictId() : 1L;
-
         String examNo = "EXM" + LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd")) + RandomUtil.randomNumbers(4);
 
         MedExamOrder examOrder = MedExamOrder.builder()
@@ -97,7 +94,6 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
                 .build();
         save(examOrder);
 
-        // 联动更新/汇总就诊收费单 (先诊后付 规则7)
         try {
             billService.generateBill(request.getVisitId());
         } catch (Exception e) {
@@ -115,8 +111,6 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
         if (examOrder == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "检验单不存在");
         }
-
-        // 规则7: 只有支付成功的检验单才允许进入采检执行
         if (!StatusConstant.ExamOrder.PAID.equals(examOrder.getStatus())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "检验项目尚未缴费，禁止执行采检！");
         }
@@ -137,7 +131,14 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
             throw new BusinessException(ErrorCode.NOT_FOUND, "检验单不存在");
         }
 
-        examOrder.setResultSummary(request.getResultSummary());
+        String summary = request.resolveResultSummary();
+        if (StrUtil.isBlank(summary)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "检验结论或指标总结不能为空");
+        }
+        examOrder.setResultSummary(summary);
+        if (request.getIndicators() != null && !request.getIndicators().isEmpty()) {
+            examOrder.setResultDetail(cn.hutool.json.JSONUtil.toJsonStr(request.getIndicators()));
+        }
         if (StrUtil.isNotBlank(request.getReportImageUrls())) {
             examOrder.setReportImageUrls(request.getReportImageUrls());
         }
@@ -167,42 +168,59 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
         query.orderByDesc(MedExamOrder::getId);
         IPage<MedExamOrder> resultPage = page(page, query);
         if (resultPage.getRecords() != null) {
-            resultPage.getRecords().forEach(this::enrichExamDetails);
+            enrichExamDetailsBatch(resultPage.getRecords());
         }
         return resultPage;
     }
 
-    private void enrichExamDetails(MedExamOrder exam) {
-        if (exam == null) return;
-        exam.setOrderNumber(exam.getOrderNo());
-        exam.setItemName(exam.getExamName());
-        if (exam.getVisitId() != null) {
-            ClinicVisit visit = clinicVisitMapper.selectById(exam.getVisitId());
+    private void enrichExamDetailsBatch(List<MedExamOrder> exams) {
+        if (exams == null || exams.isEmpty()) return;
+
+        Set<Long> visitIds = exams.stream().map(MedExamOrder::getVisitId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, ClinicVisit> visitMap = visitIds.isEmpty() ? Collections.emptyMap() :
+                clinicVisitMapper.selectBatchIds(visitIds).stream().collect(Collectors.toMap(ClinicVisit::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> petIds = visitMap.values().stream().map(ClinicVisit::getPetId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> ownerIds = visitMap.values().stream().map(ClinicVisit::getOwnerId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> doctorIds = visitMap.values().stream().map(ClinicVisit::getDoctorId).filter(Objects::nonNull).collect(Collectors.toSet());
+
+        Map<Long, PetInfo> petMap = petIds.isEmpty() ? Collections.emptyMap() :
+                petInfoMapper.selectBatchIds(petIds).stream().collect(Collectors.toMap(PetInfo::getId, Function.identity(), (a, b) -> a));
+        Map<Long, PetOwner> ownerMap = ownerIds.isEmpty() ? Collections.emptyMap() :
+                petOwnerMapper.selectBatchIds(ownerIds).stream().collect(Collectors.toMap(PetOwner::getId, Function.identity(), (a, b) -> a));
+        Map<Long, ClinicDoctor> doctorMap = doctorIds.isEmpty() ? Collections.emptyMap() :
+                clinicDoctorMapper.selectBatchIds(doctorIds).stream().collect(Collectors.toMap(ClinicDoctor::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> userIds = new HashSet<>();
+        ownerMap.values().stream().map(PetOwner::getUserId).filter(Objects::nonNull).forEach(userIds::add);
+        doctorMap.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).forEach(userIds::add);
+        Map<Long, SysUser> userMap = userIds.isEmpty() ? Collections.emptyMap() :
+                sysUserMapper.selectBatchIds(userIds).stream().collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
+
+        for (MedExamOrder exam : exams) {
+            if (exam == null) continue;
+            exam.setOrderNumber(exam.getOrderNo());
+            exam.setItemName(exam.getExamName());
+            ClinicVisit visit = visitMap.get(exam.getVisitId());
             if (visit != null) {
-                if (visit.getPetId() != null) {
-                    PetInfo pet = petInfoMapper.selectById(visit.getPetId());
-                    if (pet != null) {
-                        exam.setPetName(pet.getName());
-                        exam.setSpecies(pet.getSpecies());
-                        exam.setBreed(pet.getBreed());
+                PetInfo pet = petMap.get(visit.getPetId());
+                if (pet != null) {
+                    exam.setPetName(pet.getName());
+                    exam.setSpecies(pet.getSpecies());
+                    exam.setBreed(pet.getBreed());
+                }
+                PetOwner owner = ownerMap.get(visit.getOwnerId());
+                if (owner != null && owner.getUserId() != null) {
+                    SysUser u = userMap.get(owner.getUserId());
+                    if (u != null) {
+                        exam.setOwnerName(u.getRealName());
                     }
                 }
-                if (visit.getOwnerId() != null) {
-                    PetOwner owner = petOwnerMapper.selectById(visit.getOwnerId());
-                    if (owner != null && owner.getUserId() != null) {
-                        SysUser u = sysUserMapper.selectById(owner.getUserId());
-                        if (u != null) {
-                            exam.setOwnerName(u.getRealName());
-                        }
-                    }
-                }
-                if (visit.getDoctorId() != null) {
-                    ClinicDoctor doc = clinicDoctorMapper.selectById(visit.getDoctorId());
-                    if (doc != null && doc.getUserId() != null) {
-                        SysUser u = sysUserMapper.selectById(doc.getUserId());
-                        if (u != null) {
-                            exam.setDoctorName(u.getRealName());
-                        }
+                ClinicDoctor doc = doctorMap.get(visit.getDoctorId());
+                if (doc != null && doc.getUserId() != null) {
+                    SysUser u = userMap.get(doc.getUserId());
+                    if (u != null) {
+                        exam.setDoctorName(u.getRealName());
                     }
                 }
             }

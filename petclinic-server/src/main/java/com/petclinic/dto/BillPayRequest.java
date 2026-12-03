@@ -1,7 +1,6 @@
 package com.petclinic.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import cn.hutool.core.util.StrUtil;
 import lombok.Data;
 
 /**
@@ -10,13 +9,19 @@ import lombok.Data;
 @Data
 public class BillPayRequest {
 
-    @NotNull(message = "账单ID不能为空")
     private Long billId;
 
-    @NotBlank(message = "支付渠道不能为空 (如 mock, wechat, alipay, cash)")
     private String payChannel;
+
+    private String payMethod;
 
     private String transactionNo;
 
     private Long cashierId;
+
+    public String resolvePayChannel() {
+        if (StrUtil.isNotBlank(payChannel)) return payChannel;
+        if (StrUtil.isNotBlank(payMethod)) return payMethod;
+        return "MOCK";
+    }
 }

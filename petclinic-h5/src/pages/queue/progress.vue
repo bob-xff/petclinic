@@ -9,7 +9,7 @@
     <!-- 核心叫号票卡片 (呼吸微动动画) -->
     <view class="ticket-hero-card">
       <view class="ticket-header">
-        <text class="clinic-name">小萌兽宠物医院 · 门诊候诊</text>
+        <text class="clinic-name">小萌宠门诊 · 门诊候诊</text>
         <view class="room-pill">{{ myTicket.roomName || '1号内科诊室' }}</view>
       </view>
 

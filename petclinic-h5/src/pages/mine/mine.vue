@@ -154,7 +154,7 @@ function callClinic() {
 function showClinicAddress() {
   uni.showModal({
     title: '医院地址',
-    content: '小萌兽宠物医院（示范分院）：\n广东省广州市海珠区创新科技园区 B 栋 102 门诊部',
+    content: '小萌宠门诊（示范分院）：\n广东省广州市海珠区创新科技园区 B 栋 102 门诊部',
     showCancel: false
   })
 }
@@ -185,18 +185,19 @@ function handleLogout() {
 
 <style lang="scss" scoped>
 .mine-page {
-  min-height: 100vh;
-  background-color: $bg-page;
-  padding: 24rpx;
+  min-height: 100dvh;
+  background-color: #F4F6F3;
+  background-image: radial-gradient(80% 35% at 15% 0%, rgba(13, 148, 136, 0.08) 0%, transparent 65%);
+  padding: 24rpx 24rpx calc(36rpx + env(safe-area-inset-bottom));
 }
 
 .user-hero-card {
-  background: $primary-gradient;
+  background: linear-gradient(135deg, #0A645B 0%, #0D9488 58%, #14B8A6 100%);
   border-radius: $radius-xl;
   padding: 36rpx 28rpx 24rpx;
   color: #ffffff;
   margin-bottom: 24rpx;
-  box-shadow: $shadow-base;
+  box-shadow: 0 12px 28px rgba(13, 122, 111, 0.22);
 
   .user-profile {
     display: flex;

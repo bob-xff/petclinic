@@ -3,8 +3,10 @@ package com.petclinic.controller;
 import com.petclinic.common.Result;
 import com.petclinic.entity.ClinicSchedule;
 import com.petclinic.service.ScheduleService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,10 +30,7 @@ public class ScheduleController {
 
     private final ScheduleService scheduleService;
 
-    /**
-     * 查询周视图排班 (支持 /schedules 与 /schedules/week)
-     */
-    @GetMapping(value = {"", "/week"})
+    @GetMapping(value = {"", "/week", "/list"})
     public Result<List<ClinicSchedule>> getWeekSchedule(
             @RequestParam(required = false) Long doctorId,
             @RequestParam(required = false) Long deptId,
@@ -52,10 +51,7 @@ public class ScheduleController {
         return Result.ok(query.list());
     }
 
-    /**
-     * 查询指定医生在某天的可用号源时段 (供移动端/PC端挂号选择)
-     */
-    @GetMapping(value = {"/available", "/slots"})
+    @GetMapping(value = {"/available", "/slots", "/available-slots"})
     public Result<List<ClinicSchedule>> getAvailableSlots(
             @RequestParam(required = false) Long doctorId,
             @RequestParam(name = "workDate", required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate workDate,
@@ -68,10 +64,8 @@ public class ScheduleController {
         return Result.ok(slots);
     }
 
-    /**
-     * 批量自动生成周排班计划
-     */
     @PostMapping(value = {"/batch-generate", "/batch"})
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Boolean> generateWeeklySchedules(
             @RequestParam(required = false) Long doctorId,
             @RequestParam(required = false) Long deptId,
@@ -94,38 +88,29 @@ public class ScheduleController {
         return Result.ok(success);
     }
 
-    /**
-     * 查询排班详情
-     */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     public Result<ClinicSchedule> getScheduleById(@PathVariable Long id) {
         ClinicSchedule schedule = scheduleService.getById(id);
         return Result.ok(schedule);
     }
 
-    /**
-     * 手动新增单条号源
-     */
     @PostMapping
-    public Result<Boolean> createSchedule(@RequestBody ClinicSchedule schedule) {
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> createSchedule(@Valid @RequestBody ClinicSchedule schedule) {
         boolean saved = scheduleService.save(schedule);
         return Result.ok(saved);
     }
 
-    /**
-     * 修改排班时段
-     */
-    @PutMapping("/{id}")
-    public Result<Boolean> updateSchedule(@PathVariable Long id, @RequestBody ClinicSchedule schedule) {
+    @PutMapping("/{id:\\d+}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Result<Boolean> updateSchedule(@PathVariable Long id, @Valid @RequestBody ClinicSchedule schedule) {
         schedule.setId(id);
         boolean updated = scheduleService.updateById(schedule);
         return Result.ok(updated);
     }
 
-    /**
-     * 删除排班
-     */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/{id:\\d+}")
+    @PreAuthorize("hasRole('ADMIN')")
     public Result<Boolean> deleteSchedule(@PathVariable Long id) {
         boolean removed = scheduleService.removeById(id);
         return Result.ok(removed);

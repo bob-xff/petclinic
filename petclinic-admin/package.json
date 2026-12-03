@@ -1,6 +1,6 @@
 {
   "name": "petclinic-admin",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "宠物门诊全流程平台 - PC医护与管理端",
   "type": "module",

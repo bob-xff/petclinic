@@ -12,6 +12,7 @@ import com.petclinic.dto.ReviewAuditRequest;
 import com.petclinic.dto.ReviewCreateRequest;
 import com.petclinic.entity.ClinicReview;
 import com.petclinic.mapper.ClinicReviewMapper;
+import com.petclinic.security.datascope.DataScope;
 import com.petclinic.service.ReviewService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -63,6 +64,7 @@ public class ReviewServiceImpl extends ServiceImpl<ClinicReviewMapper, ClinicRev
     }
 
     @Override
+    @DataScope(ignore = true)
     public IPage<ClinicReview> getPublicReviewPage(int pageNum, int pageSize, Long doctorId) {
         Page<ClinicReview> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<ClinicReview> query = new LambdaQueryWrapper<>();

@@ -270,8 +270,10 @@ const openServiceDialog = () => {
 <style scoped lang="scss">
 .tab-toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 14px;
 }
 

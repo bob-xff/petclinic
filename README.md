@@ -1,7 +1,8 @@
-# 🐾 小萌兽宠物门诊全流程平台 (PetClinic v1.0)
+# 🐾 小萌宠门诊 · MediPaw Clinic 门诊全流程平台 (v1.1)
 
-> **面向中小型连锁与独立宠物医院的全流程数字化门诊就诊运营平台**  
-> 核心特色：**先诊后付闭环 · 3 诊室并行 WebSocket 实时叫号大屏 · 多宠家庭档案 · 电子疫苗本智能推算 · 严格角色权限隔离**
+> **面向中小型连锁与独立宠物医院的企业级全流程数字化医疗 SaaS 平台**  
+> 核心品牌：**小萌宠门诊 · MediPaw Clinic**（设计哲学：**Clinical Precision × Biological Warmth**）  
+> 核心特色：**先诊后付闭环 · 零抽屉心流接诊工作台 · FAS防应激分级 · 空管塔台式签到 · 3 诊室深松石夜色叫号大屏 · 拟物化宠物健康护照与登机牌动态岛 · 严格角色权限隔离**
 
 ---
 
@@ -23,7 +24,11 @@ gitGraph
    checkout main
    merge dev tag: "v1.0.0" id: "release: v1.0.0 稳定可用版本"
    checkout dev
-   commit id: "dev: 开启后续特性迭代与功能演进"
+   commit id: "feat(v1.1): MediPaw 多端UI与工作台重构"
+   commit id: "security(v1.1): 认证加固、Hybrid JWT 吊销与 SQL 层 @DataScope 数据隔离"
+   commit id: "ui(v1.1): 流体响应式 Aura 布局框架多端同步升级"
+   checkout main
+   merge dev tag: "v1.1" id: "release: v1.1 正式版本交付"
 ```
 
 ### 1.1 分支职责与准入规则
@@ -40,6 +45,24 @@ gitGraph
 ---
 
 ## 📝 二、 版本更新历程 (Changelog)
+
+### [v1.1] - 2026-12-03 (流体响应式全端重塑 · 企业级认证吊销与 SQL 数据权限下沉)
+
+在 v1.0 稳定闭环的基础上，v1.1 版本完成了从界面视觉、跨屏布局到认证授权纵深防御的全面企业级升级：
+
+* **1. 流体响应式多端 UI 与布局架构升级（MediPaw Aura 设计系统）**：
+  * **PC 管理与医护工作台（`petclinic-admin`）**：重构悬浮岛屿式深海青瓷侧栏 + 毛玻璃粘性顶栏 + `clamp()` 流体令牌体系（[responsive.scss](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-admin/src/styles/responsive.scss)），移除锁死视口的 `100vh + overflow: hidden`，实现 `>=1240px` 宽屏、`960px~1239px` 高倍缩放/小屏本自动收折、`<960px` 抽屉式导航抽屉无缝适配；`AdminDashboard` 接入 `ResizeObserver` 自适应重绘图表，`Consultation` / `CheckIn` / `Billing` / `Login` 全量支持高倍放大与多分辨率安全排版。
+  * **公共候诊大屏（`ScreenView.vue`）**：升级 `clamp()` 流体大字号与多屏栅格重排，为底部温馨关怀跑马灯增加 `.marquee-viewport` 防重叠裁切，支持 720P~4K TV 与平板展示。
+  * **移动端 H5 宠主端（`petclinic-h5`）**：在 `pages.json` 配置 `rpxCalcMaxDeviceWidth: 500`，并在 `App.vue` 构筑桌面/平板自适应居中移动视口容器；重排首页登机牌/健康护照/金刚区宫格与预约流底部悬浮确认条（对齐 `--window-bottom` 防 TabBar 遮挡），兼容 `320px` 超窄手机至桌面浏览器预览。
+* **2. 认证与授权体系企业级加固**：
+  * **清除后门与方法级 RBAC**：彻底移除旧测试万能密码逻辑，统一使用 BCrypt 密文核验；强制自注册固定为 `OWNER`；控制器全量挂载 `@PreAuthorize` 与 `SecurityUtils` 权限校验，所有实体详情接口路径正则限定 `{id:\d+}`。
+  * **混合式 JWT 状态吊销机制（[HybridTokenRevocationService.java](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-server/src/main/java/com/petclinic/security/HybridTokenRevocationService.java)）**：为 JWT 引入 `jti`（UUID）与单调递增毫秒签发时间戳 `iatMs`；支持单令牌注销（`POST /api/v1/auth/logout`）、全端失效（`POST /api/v1/auth/logout-all`）、改密吊销旧令牌（`PUT /api/v1/auth/password`）与管理员强制踢出（`POST /api/v1/auth/users/{userId}/revoke`），默认本地 TTL 黑名单零依赖启动，支持通过 `REDIS_REVOCATION_ENABLED=true` 一键开启 Redis 分布式同步。
+  * **SQL 层数据权限下沉（[ClinicDataPermissionHandler.java](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-server/src/main/java/com/petclinic/security/datascope/ClinicDataPermissionHandler.java)）**：基于 Spring AOP `@DataScope` 与 MyBatis-Plus `DataPermissionInterceptor` 在 SQL 执行层自动注入 `OWNER` 全域行级数据隔离条件及 `DOCTOR` 接诊隔离条件（从 JWT 声明直取 `ownerId`/`doctorId` 避免二次查库递归），并为公共候诊大屏与公开评价标注 `@DataScope(ignore = true)` 豁免。
+* **3. 工程质量治理与全链路自动化门禁**：
+  * 修复预约并发/幂等与 N+1 批量查询性能问题，完成 `petclinic-h5` 冗余目录清理。
+  * 新增后端安全与业务工作流集成测试（`ClinicSecurityAndWorkflowTest` + `DbInitTest`）以及 Chrome CDP 真机多端 E2E 测试套件（`scripts/test_real_e2e.js`）。
+* **4. 小萌宠门诊业务特色与专业组件**：
+  * **色彩与品牌**：定名**「小萌宠门诊 · MediPaw Clinic」**，内置矢量 `<BrandLogo />`、`<PetIdentityChip />`、`<FasStressBadge />`、`<WeightDeltaPill />`、`<PetBodyMap />` 与 `<VisitStatusPill />`；完善零抽屉 SOAP 接诊工作台、空管塔台式签到核销、先诊后付状态锁与 H5 登机牌/健康护照交互。
 
 ### [v1.0.0] - 2026-11-20 (首个正式稳定可用版本)
 
@@ -100,7 +123,7 @@ gitGraph
 
 ## 🧪 五、 统一测试账号清单
 
-所有初始演示账号统一密码均为：**`password123`** (或 `123456`)
+所有初始演示账号统一密码均为：**`123456`**（已通过 BCrypt 加密存储并移除旧演示免校验后门）
 
 | 端 | 登录账号 | 用户姓名 | 角色代码 | 职责定位 |
 |---|---|---|---|---|
@@ -113,9 +136,9 @@ gitGraph
 
 ## 🚀 六、 快速启动与本地访问
 
-### 6.1 一键启动全套环境
+### 6.1 环境配置与一键启动
 
-双击项目根目录下的批处理脚本即可一键拉起后端 API 与双端前端：
+首次切换至 MySQL 生产环境或开启跨节点 Redis 令牌吊销同步前，可参考根目录 `.env.example` 配置环境变量（`SPRING_PROFILES_ACTIVE`、`JWT_SECRET`、`REDIS_REVOCATION_ENABLED`、`CORS_ALLOWED_ORIGINS`）；默认 `local` 模式自带嵌入式 H2，**零外部依赖一键启动**：
 
 ```cmd
 bin\start-all.bat

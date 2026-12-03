@@ -1,6 +1,5 @@
 package com.petclinic.service.impl;
 
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -24,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 门诊收费结算服务实现 (先诊后付闭环控制与退费质控)
@@ -65,16 +66,14 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
                     .payStatus(StatusConstant.Bill.UNPAID)
                     .build();
             save(bill);
-        } else if (StatusConstant.Bill.PAID.equals(bill.getPayStatus())) {
-            return bill; // 已支付账单不重复覆盖
+        } else if (StatusConstant.Bill.PAID.equalsIgnoreCase(bill.getPayStatus())) {
+            return bill;
         }
 
-        // 清理旧未付明细项，重新汇总
         finBillItemMapper.delete(new LambdaQueryWrapper<FinBillItem>().eq(FinBillItem::getBillId, bill.getId()));
 
         BigDecimal total = BigDecimal.ZERO;
 
-        // 1. 汇总处方药明细
         List<MedPrescription> prescriptions = medPrescriptionMapper.selectList(new LambdaQueryWrapper<MedPrescription>()
                 .eq(MedPrescription::getVisitId, visitId)
                 .ne(MedPrescription::getStatus, StatusConstant.Prescription.VOIDED));
@@ -90,7 +89,7 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
                         .unitPrice(item.getUnitPrice())
                         .quantity(item.getQuantity())
                         .itemAmount(item.getSubtotal())
-                        .refundable(1) // 未发药可退
+                        .refundable(1)
                         .refunded(0)
                         .build();
                 finBillItemMapper.insert(billItem);
@@ -98,13 +97,12 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
             }
         }
 
-        // 2. 汇总检验检查费用
         List<MedExamOrder> exams = medExamOrderMapper.selectList(new LambdaQueryWrapper<MedExamOrder>()
                 .eq(MedExamOrder::getVisitId, visitId)
                 .ne(MedExamOrder::getStatus, StatusConstant.ExamOrder.CANCELLED));
 
         for (MedExamOrder exam : exams) {
-            BigDecimal examPrice = new BigDecimal("80.00"); // 演示标准检查费
+            BigDecimal examPrice = new BigDecimal("80.00");
             int isRefundable = StatusConstant.ExamOrder.EXECUTED.equals(exam.getStatus())
                     || StatusConstant.ExamOrder.REPORTED.equals(exam.getStatus()) ? 0 : 1;
 
@@ -115,14 +113,13 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
                     .unitPrice(examPrice)
                     .quantity(1)
                     .itemAmount(examPrice)
-                    .refundable(isRefundable) // 规则7: 已执行不可退
+                    .refundable(isRefundable)
                     .refunded(0)
                     .build();
             finBillItemMapper.insert(billItem);
             total = total.add(examPrice);
         }
 
-        // 3. 基础门诊挂号诊查费
         BigDecimal consultFee = new BigDecimal("20.00");
         FinBillItem consultItem = FinBillItem.builder()
                 .billId(bill.getId())
@@ -151,32 +148,31 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
         if (bill == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "账单不存在");
         }
-        if (StatusConstant.Bill.PAID.equals(bill.getPayStatus())) {
+        if (StatusConstant.Bill.PAID.equalsIgnoreCase(bill.getPayStatus())) {
             log.warn("账单 [{}] 已经处于已支付状态，跳过重复支付", bill.getBillNo());
             return true;
         }
+        if (StatusConstant.Bill.REFUNDED.equalsIgnoreCase(bill.getPayStatus())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "已全额退款的账单不可再次支付");
+        }
 
-        // 1. 更新账单为已支付
         bill.setPayStatus(StatusConstant.Bill.PAID);
         bill.setActualAmount(bill.getTotalAmount());
-        bill.setPayChannel(StrUtil.blankToDefault(request.getPayChannel(), "MOCK"));
+        bill.setPayChannel(request.resolvePayChannel());
         bill.setPayTime(LocalDateTime.now());
         bill.setCashierId(request.getCashierId());
         updateById(bill);
 
-        // 2. 规则7联动: 解锁处方状态为已缴费待发药
         medPrescriptionMapper.update(null, new LambdaUpdateWrapper<MedPrescription>()
                 .set(MedPrescription::getStatus, StatusConstant.Prescription.PAID)
                 .eq(MedPrescription::getVisitId, bill.getVisitId())
                 .eq(MedPrescription::getStatus, StatusConstant.Prescription.PENDING_PAYMENT));
 
-        // 3. 解锁检验检查状态为已缴费待检查
         medExamOrderMapper.update(null, new LambdaUpdateWrapper<MedExamOrder>()
                 .set(MedExamOrder::getStatus, StatusConstant.ExamOrder.PAID)
                 .eq(MedExamOrder::getVisitId, bill.getVisitId())
                 .eq(MedExamOrder::getStatus, StatusConstant.ExamOrder.PENDING_PAYMENT));
 
-        // 4. 驱动就诊单流转为已完成 (finished)
         clinicVisitMapper.update(null, new LambdaUpdateWrapper<ClinicVisit>()
                 .set(ClinicVisit::getStatus, StatusConstant.Visit.FINISHED)
                 .set(ClinicVisit::getFinishTime, LocalDateTime.now())
@@ -194,19 +190,33 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
             throw new BusinessException(ErrorCode.NOT_FOUND, "账单不存在");
         }
 
-        // 规则7退款控制: 检查单项是否支持退款
+        // 幂等与支付前置状态校验：未支付不可退款，已全额退款不可重复退款
+        if (StatusConstant.Bill.UNPAID.equalsIgnoreCase(bill.getPayStatus())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "未支付账单无需办理退款");
+        }
+        if (StatusConstant.Bill.REFUNDED.equalsIgnoreCase(bill.getPayStatus())) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "该账单已完成全额退款，禁止重复退款");
+        }
+
+        // 单项退款校验 (规则7)
         if (request.getBillItemId() != null) {
             FinBillItem item = finBillItemMapper.selectById(request.getBillItemId());
-            if (item == null) {
-                throw new BusinessException(ErrorCode.NOT_FOUND, "目标收费明细项不存在");
+            if (item == null || !bill.getId().equals(item.getBillId())) {
+                throw new BusinessException(ErrorCode.NOT_FOUND, "目标收费明细项不存在或不属于该账单");
             }
-            if (item.getRefundable() != 1) {
+            if (item.getRefunded() != null && item.getRefunded() == 1) {
+                throw new BusinessException(ErrorCode.BAD_REQUEST, "该项目已办理退款，请勿重复操作");
+            }
+            if (item.getRefundable() == null || item.getRefundable() != 1) {
                 throw new BusinessException(ErrorCode.EXAM_ALREADY_EXECUTED, "该项目已执行或已发药，严格不可退费！");
             }
             item.setRefunded(1);
             finBillItemMapper.updateById(item);
 
-            bill.setPayStatus(StatusConstant.Bill.PARTIAL_REFUNDED);
+            long remainingCount = finBillItemMapper.selectCount(new LambdaQueryWrapper<FinBillItem>()
+                    .eq(FinBillItem::getBillId, bill.getId())
+                    .eq(FinBillItem::getRefunded, 0));
+            bill.setPayStatus(remainingCount == 0 ? StatusConstant.Bill.REFUNDED : StatusConstant.Bill.PARTIAL_REFUNDED);
             updateById(bill);
             log.info("账单明细项 [{}] 已办理单项退款", item.getItemName());
             return true;
@@ -215,11 +225,19 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
         // 全单退款校验
         List<FinBillItem> items = finBillItemMapper.selectList(new LambdaQueryWrapper<FinBillItem>()
                 .eq(FinBillItem::getBillId, bill.getId()));
-        for (FinBillItem item : items) {
-            if (item.getRefundable() != 1 && item.getRefunded() == 0) {
+        List<FinBillItem> unrefundedItems = items.stream()
+                .filter(i -> i.getRefunded() == null || i.getRefunded() == 0)
+                .toList();
+        if (unrefundedItems.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "账单下已无可退项目");
+        }
+        for (FinBillItem item : unrefundedItems) {
+            if (item.getRefundable() == null || item.getRefundable() != 1) {
                 throw new BusinessException(ErrorCode.EXAM_ALREADY_EXECUTED,
                         "账单中包含已执行检验或已发药品 [" + item.getItemName() + "]，无法办理全额退款！");
             }
+        }
+        for (FinBillItem item : unrefundedItems) {
             item.setRefunded(1);
             finBillItemMapper.updateById(item);
         }
@@ -238,47 +256,77 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
 
     @Override
     public IPage<FinBill> getBillPage(int pageNum, int pageSize, String payStatus) {
+        return getOwnerBillPage(null, pageNum, pageSize, payStatus);
+    }
+
+    @Override
+    public IPage<FinBill> getOwnerBillPage(Long ownerId, int pageNum, int pageSize, String payStatus) {
         Page<FinBill> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<FinBill> query = new LambdaQueryWrapper<>();
+        if (ownerId != null) {
+            query.eq(FinBill::getOwnerId, ownerId);
+        }
         if (StrUtil.isNotBlank(payStatus)) {
             query.eq(FinBill::getPayStatus, payStatus);
         }
         query.orderByDesc(FinBill::getId);
         IPage<FinBill> resultPage = page(page, query);
         if (resultPage.getRecords() != null) {
-            resultPage.getRecords().forEach(this::enrichBillDetails);
+            enrichBillDetailsBatch(resultPage.getRecords());
         }
         return resultPage;
     }
 
-    private void enrichBillDetails(FinBill bill) {
-        if (bill == null) return;
-        bill.setBillNumber(bill.getBillNo());
-        if (bill.getVisitId() != null) {
-            ClinicVisit visit = clinicVisitMapper.selectById(bill.getVisitId());
+    private void enrichBillDetailsBatch(List<FinBill> bills) {
+        if (bills == null || bills.isEmpty()) return;
+
+        Set<Long> visitIds = bills.stream().map(FinBill::getVisitId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> ownerIds = bills.stream().map(FinBill::getOwnerId).filter(Objects::nonNull).collect(Collectors.toSet());
+
+        Map<Long, ClinicVisit> visitMap = visitIds.isEmpty() ? Collections.emptyMap() :
+                clinicVisitMapper.selectBatchIds(visitIds).stream().collect(Collectors.toMap(ClinicVisit::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> petIds = visitMap.values().stream().map(ClinicVisit::getPetId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> doctorIds = visitMap.values().stream().map(ClinicVisit::getDoctorId).filter(Objects::nonNull).collect(Collectors.toSet());
+
+        Map<Long, PetInfo> petMap = petIds.isEmpty() ? Collections.emptyMap() :
+                petInfoMapper.selectBatchIds(petIds).stream().collect(Collectors.toMap(PetInfo::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, PetOwner> ownerMap = ownerIds.isEmpty() ? Collections.emptyMap() :
+                petOwnerMapper.selectBatchIds(ownerIds).stream().collect(Collectors.toMap(PetOwner::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, ClinicDoctor> doctorMap = doctorIds.isEmpty() ? Collections.emptyMap() :
+                clinicDoctorMapper.selectBatchIds(doctorIds).stream().collect(Collectors.toMap(ClinicDoctor::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> userIds = new HashSet<>();
+        ownerMap.values().stream().map(PetOwner::getUserId).filter(Objects::nonNull).forEach(userIds::add);
+        doctorMap.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).forEach(userIds::add);
+
+        Map<Long, SysUser> userMap = userIds.isEmpty() ? Collections.emptyMap() :
+                sysUserMapper.selectBatchIds(userIds).stream().collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
+
+        for (FinBill bill : bills) {
+            if (bill == null) continue;
+            bill.setBillNumber(bill.getBillNo());
+
+            ClinicVisit visit = visitMap.get(bill.getVisitId());
             if (visit != null) {
-                if (visit.getPetId() != null) {
-                    PetInfo pet = petInfoMapper.selectById(visit.getPetId());
-                    if (pet != null) {
-                        bill.setPetName(pet.getName());
-                        bill.setSpecies(pet.getSpecies());
-                    }
+                PetInfo pet = petMap.get(visit.getPetId());
+                if (pet != null) {
+                    bill.setPetName(pet.getName());
+                    bill.setSpecies(pet.getSpecies());
                 }
-                if (visit.getDoctorId() != null) {
-                    ClinicDoctor doc = clinicDoctorMapper.selectById(visit.getDoctorId());
-                    if (doc != null && doc.getUserId() != null) {
-                        SysUser u = sysUserMapper.selectById(doc.getUserId());
-                        if (u != null) {
-                            bill.setDoctorName(u.getRealName());
-                        }
+                ClinicDoctor doc = doctorMap.get(visit.getDoctorId());
+                if (doc != null && doc.getUserId() != null) {
+                    SysUser u = userMap.get(doc.getUserId());
+                    if (u != null) {
+                        bill.setDoctorName(u.getRealName());
                     }
                 }
             }
-        }
-        if (bill.getOwnerId() != null) {
-            PetOwner owner = petOwnerMapper.selectById(bill.getOwnerId());
+            PetOwner owner = ownerMap.get(bill.getOwnerId());
             if (owner != null && owner.getUserId() != null) {
-                SysUser user = sysUserMapper.selectById(owner.getUserId());
+                SysUser user = userMap.get(owner.getUserId());
                 if (user != null) {
                     bill.setOwnerName(user.getRealName());
                     bill.setOwnerPhone(user.getPhone());

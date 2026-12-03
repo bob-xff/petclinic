@@ -1,8 +1,10 @@
 package com.petclinic.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
+import cn.hutool.core.util.StrUtil;
 import lombok.Data;
+
+import java.util.List;
+import java.util.Map;
 
 /**
  * 检验报告回填请求
@@ -10,14 +12,21 @@ import lombok.Data;
 @Data
 public class ExamReportRequest {
 
-    @NotNull(message = "检查单ID不能为空")
     private Long examOrderId;
 
-    @NotBlank(message = "检验指标数值或结果总结不能为空")
     private String resultSummary;
+
+    private String conclusion;
+
+    private List<Map<String, Object>> indicators;
 
     private String reportImageUrls;
 
-    @NotNull(message = "出具报告医生ID不能为空")
     private Long reporterId;
+
+    public String resolveResultSummary() {
+        if (StrUtil.isNotBlank(resultSummary)) return resultSummary;
+        if (StrUtil.isNotBlank(conclusion)) return conclusion;
+        return "";
+    }
 }

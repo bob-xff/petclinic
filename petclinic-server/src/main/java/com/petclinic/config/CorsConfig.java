@@ -1,31 +1,35 @@
 package com.petclinic.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.CorsFilter;
 
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.List;
 
 /**
- * 跨域资源共享配置 (允许 PC 医护管理端和 H5 移动端安全调用)
+ * 跨域资源共享配置 (通过白名单来源模式控制 PC 与 H5 访问权限)
  */
 @Configuration
 public class CorsConfig {
 
+    @Value("${petclinic.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*,http://192.168.*:*}")
+    private String allowedOriginPatterns;
+
     @Bean
     public CorsFilter corsFilter() {
         CorsConfiguration config = new CorsConfiguration();
-        // 允许所有来源模式 (包含 PC 本地 Vite 端口与 H5 uni-app 端口)
-        config.setAllowedOriginPatterns(Collections.singletonList("*"));
-        // 允许携带凭据 (Cookie/Authorization Header)
+        List<String> patterns = Arrays.stream(allowedOriginPatterns.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        config.setAllowedOriginPatterns(patterns);
         config.setAllowCredentials(true);
-        // 允许所有 HTTP 请求方法
-        config.addAllowedMethod("*");
-        // 允许所有请求头
-        config.addAllowedHeader("*");
-        // 预检请求有效期设为 1 小时
+        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "X-Requested-With", "Accept", "Origin"));
         config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

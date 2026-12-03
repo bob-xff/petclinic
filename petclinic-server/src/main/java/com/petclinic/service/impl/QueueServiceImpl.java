@@ -1,8 +1,8 @@
 package com.petclinic.service.impl;
 
-import cn.hutool.core.util.DesensitizedUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.petclinic.common.BusinessException;
 import com.petclinic.common.ErrorCode;
@@ -11,6 +11,7 @@ import com.petclinic.dto.QueueCallRequest;
 import com.petclinic.dto.QueueScreenVO;
 import com.petclinic.entity.*;
 import com.petclinic.mapper.*;
+import com.petclinic.security.datascope.DataScope;
 import com.petclinic.service.QueueService;
 import com.petclinic.websocket.QueueWebSocketHandler;
 import lombok.RequiredArgsConstructor;
@@ -19,8 +20,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 门诊排队叫号调度服务实现 (支撑 3 诊室并行与大屏实时推送)
@@ -41,39 +43,56 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ClinicQueueTicket callNext(QueueCallRequest request) {
-        // 1. 优先按队列序号升序检索当前科室/诊室隊首 waiting 状态号票
-        ClinicQueueTicket nextTicket = lambdaQuery()
-                .eq(ClinicQueueTicket::getDeptId, request.getDeptId())
-                .eq(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.WAITING)
-                .orderByAsc(ClinicQueueTicket::getId)
-                .last("LIMIT 1")
-                .one();
+        ClinicQueueTicket claimedTicket = null;
 
-        // 若无 waiting 状态，尝试查找顺延 passed 状态的号票
-        if (nextTicket == null) {
-            nextTicket = lambdaQuery()
+        // 通过 CAS 状态条件更新防止并发叫号冲突（最多重试 3 次）
+        for (int attempt = 0; attempt < 3; attempt++) {
+            ClinicQueueTicket nextTicket = lambdaQuery()
                     .eq(ClinicQueueTicket::getDeptId, request.getDeptId())
-                    .eq(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.PASSED)
+                    .eq(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.WAITING)
                     .orderByAsc(ClinicQueueTicket::getId)
                     .last("LIMIT 1")
                     .one();
+
+            if (nextTicket == null) {
+                nextTicket = lambdaQuery()
+                        .eq(ClinicQueueTicket::getDeptId, request.getDeptId())
+                        .eq(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.PASSED)
+                        .orderByAsc(ClinicQueueTicket::getId)
+                        .last("LIMIT 1")
+                        .one();
+            }
+
+            if (nextTicket == null) {
+                log.info("科室 [{}] 当前无等待候诊患者", request.getDeptId());
+                return null;
+            }
+
+            int currentCallCount = nextTicket.getCallCount() != null ? nextTicket.getCallCount() + 1 : 1;
+            LocalDateTime now = LocalDateTime.now();
+            boolean claimed = lambdaUpdate()
+                    .set(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.CALLING)
+                    .set(ClinicQueueTicket::getCallCount, currentCallCount)
+                    .set(ClinicQueueTicket::getCallTime, now)
+                    .eq(ClinicQueueTicket::getId, nextTicket.getId())
+                    .in(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.WAITING, StatusConstant.QueueTicket.PASSED)
+                    .update();
+
+            if (claimed) {
+                nextTicket.setStatus(StatusConstant.QueueTicket.CALLING);
+                nextTicket.setCallCount(currentCallCount);
+                nextTicket.setCallTime(now);
+                claimedTicket = nextTicket;
+                break;
+            }
         }
 
-        if (nextTicket == null) {
-            log.info("科室 [{}] 当前无等待候诊患者", request.getDeptId());
-            return null;
+        if (claimedTicket == null) {
+            throw new BusinessException(ErrorCode.QUEUE_TICKET_NOT_FOUND, "当前号源已被其他诊室抢先呼叫，请重试");
         }
 
-        // 2. 更新状态为 calling，并累加呼叫次数
-        int currentCallCount = nextTicket.getCallCount() != null ? nextTicket.getCallCount() + 1 : 1;
-        nextTicket.setStatus(StatusConstant.QueueTicket.CALLING);
-        nextTicket.setCallCount(currentCallCount);
-        nextTicket.setCallTime(LocalDateTime.now());
-        updateById(nextTicket);
-
-        // 3. 联动更新就诊单状态为就诊中 (consulting)
         ClinicVisit visit = clinicVisitMapper.selectOne(new LambdaQueryWrapper<ClinicVisit>()
-                .eq(ClinicVisit::getAppointmentId, nextTicket.getAppointmentId()));
+                .eq(ClinicVisit::getAppointmentId, claimedTicket.getAppointmentId()));
         if (visit != null) {
             visit.setStatus(StatusConstant.Visit.CONSULTING);
             visit.setStartTime(LocalDateTime.now());
@@ -83,13 +102,12 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
             clinicVisitMapper.updateById(visit);
         }
 
-        // 4. 通过 WebSocket 广播叫号事件与全量大屏刷新
-        queueWebSocketHandler.broadcastRoomCall(request.getRoomNo(), nextTicket);
+        queueWebSocketHandler.broadcastRoomCall(request.getRoomNo(), claimedTicket);
         queueWebSocketHandler.broadcastScreenUpdate(getScreenData());
 
         log.info("诊室 [{}] 成功呼叫就诊号票: [{}], 累计呼叫: {} 次",
-                request.getRoomNo(), nextTicket.getTicketNo(), currentCallCount);
-        return nextTicket;
+                request.getRoomNo(), claimedTicket.getTicketNo(), claimedTicket.getCallCount());
+        return claimedTicket;
     }
 
     @Override
@@ -100,7 +118,6 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
             throw new BusinessException(ErrorCode.QUEUE_TICKET_NOT_FOUND);
         }
 
-        // 规则4: 叫号未到顺延 2 位，再叫不到转"待重排"
         int callCount = ticket.getCallCount() != null ? ticket.getCallCount() : 1;
         if (callCount < 2) {
             ticket.setStatus(StatusConstant.QueueTicket.PASSED);
@@ -110,15 +127,13 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
             ticket.setStatus(StatusConstant.QueueTicket.REQUEUE);
             updateById(ticket);
 
-            // 更新就诊单为已过号
-            clinicVisitMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ClinicVisit>()
+            clinicVisitMapper.update(null, new LambdaUpdateWrapper<ClinicVisit>()
                     .set(ClinicVisit::getStatus, StatusConstant.Visit.PASSED)
                     .eq(ClinicVisit::getAppointmentId, ticket.getAppointmentId()));
 
             log.info("号票 [{}] 累计呼叫达上限，转入待重排 requeue", ticket.getTicketNo());
         }
 
-        // 广播大屏更新
         queueWebSocketHandler.broadcastScreenUpdate(getScreenData());
         return true;
     }
@@ -131,13 +146,11 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
             throw new BusinessException(ErrorCode.QUEUE_TICKET_NOT_FOUND);
         }
 
-        // 重新排入候诊队列，重置呼叫次数
         ticket.setStatus(StatusConstant.QueueTicket.WAITING);
         ticket.setCallCount(0);
         updateById(ticket);
 
-        // 更新就诊单为候诊中
-        clinicVisitMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<ClinicVisit>()
+        clinicVisitMapper.update(null, new LambdaUpdateWrapper<ClinicVisit>()
                 .set(ClinicVisit::getStatus, StatusConstant.Visit.WAITING)
                 .eq(ClinicVisit::getAppointmentId, ticket.getAppointmentId()));
 
@@ -147,28 +160,82 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
     }
 
     @Override
+    @DataScope(ignore = true)
     public QueueScreenVO getScreenData() {
-        // 1. 查询 3 个主要诊室当前呼叫中 (calling) 或就诊中 (consulting) 的信息
         List<ClinicDept> depts = clinicDeptMapper.selectList(new LambdaQueryWrapper<ClinicDept>()
                 .eq(ClinicDept::getStatus, 1)
                 .last("LIMIT 3"));
 
-        List<QueueScreenVO.RoomCallingVO> roomCallingList = new ArrayList<>();
-        for (ClinicDept dept : depts) {
-            ClinicQueueTicket callingTicket = lambdaQuery()
-                    .eq(ClinicQueueTicket::getDeptId, dept.getId())
+        List<ClinicQueueTicket> waitingTickets = lambdaQuery()
+                .in(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.WAITING, StatusConstant.QueueTicket.PASSED)
+                .orderByAsc(ClinicQueueTicket::getId)
+                .last("LIMIT 10")
+                .list();
+
+        List<Long> deptIds = depts.stream().map(ClinicDept::getId).toList();
+        Map<Long, ClinicQueueTicket> activeByDept = new HashMap<>();
+        if (!deptIds.isEmpty()) {
+            List<ClinicQueueTicket> activeTickets = lambdaQuery()
+                    .in(ClinicQueueTicket::getDeptId, deptIds)
                     .in(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.CALLING, StatusConstant.QueueTicket.CONSULTING)
                     .orderByDesc(ClinicQueueTicket::getCallTime)
-                    .last("LIMIT 1")
-                    .one();
+                    .list();
+            for (ClinicQueueTicket t : activeTickets) {
+                activeByDept.putIfAbsent(t.getDeptId(), t);
+            }
+        }
 
+        // 批量装配预约、宠物、科室主治医师，避免 N+1 查询
+        Set<Long> allAppointmentIds = new HashSet<>();
+        activeByDept.values().stream().map(ClinicQueueTicket::getAppointmentId).filter(Objects::nonNull).forEach(allAppointmentIds::add);
+        waitingTickets.stream().map(ClinicQueueTicket::getAppointmentId).filter(Objects::nonNull).forEach(allAppointmentIds::add);
+
+        Map<Long, ClinicAppointment> appointmentMap = allAppointmentIds.isEmpty() ? Collections.emptyMap() :
+                clinicAppointmentMapper.selectBatchIds(allAppointmentIds).stream()
+                        .collect(Collectors.toMap(ClinicAppointment::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> petIds = appointmentMap.values().stream().map(ClinicAppointment::getPetId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, PetInfo> petMap = petIds.isEmpty() ? Collections.emptyMap() :
+                petInfoMapper.selectBatchIds(petIds).stream()
+                        .collect(Collectors.toMap(PetInfo::getId, Function.identity(), (a, b) -> a));
+
+        List<ClinicDoctor> deptDoctors = deptIds.isEmpty() ? Collections.emptyList() :
+                clinicDoctorMapper.selectList(new LambdaQueryWrapper<ClinicDoctor>().in(ClinicDoctor::getDeptId, deptIds));
+        Map<Long, ClinicDoctor> doctorByDept = new HashMap<>();
+        for (ClinicDoctor d : deptDoctors) {
+            doctorByDept.putIfAbsent(d.getDeptId(), d);
+        }
+        Set<Long> doctorIdsFromApps = appointmentMap.values().stream().map(ClinicAppointment::getDoctorId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, ClinicDoctor> doctorById = doctorIdsFromApps.isEmpty() ? Collections.emptyMap() :
+                clinicDoctorMapper.selectBatchIds(doctorIdsFromApps).stream()
+                        .collect(Collectors.toMap(ClinicDoctor::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> docUserIds = new HashSet<>();
+        doctorByDept.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).forEach(docUserIds::add);
+        doctorById.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).forEach(docUserIds::add);
+        Map<Long, SysUser> docUserMap = docUserIds.isEmpty() ? Collections.emptyMap() :
+                sysUserMapper.selectBatchIds(docUserIds).stream()
+                        .collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
+
+        Map<Long, ClinicDept> allDeptMap = clinicDeptMapper.selectList(null).stream()
+                .collect(Collectors.toMap(ClinicDept::getId, Function.identity(), (a, b) -> a));
+
+        List<QueueScreenVO.RoomCallingVO> roomCallingList = new ArrayList<>();
+        for (ClinicDept dept : depts) {
+            ClinicQueueTicket callingTicket = activeByDept.get(dept.getId());
             String ticketNo = "--";
             String maskedPetName = "--";
-            String doctorName = "值班兽医师";
+            String doctorName = resolveDoctorName(doctorByDept.get(dept.getId()), docUserMap);
 
             if (callingTicket != null) {
                 ticketNo = callingTicket.getTicketNo();
-                maskedPetName = resolveMaskedPetName(callingTicket.getAppointmentId());
+                ClinicAppointment app = appointmentMap.get(callingTicket.getAppointmentId());
+                if (app != null) {
+                    maskedPetName = maskPetName(petMap.get(app.getPetId()));
+                    if (app.getDoctorId() != null && doctorById.containsKey(app.getDoctorId())) {
+                        doctorName = resolveDoctorName(doctorById.get(app.getDoctorId()), docUserMap);
+                    }
+                }
             }
 
             roomCallingList.add(QueueScreenVO.RoomCallingVO.builder()
@@ -180,19 +247,13 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
                     .build());
         }
 
-        // 2. 查询等候前 10 位的号票 (隐私脱敏宠物名)
-        List<ClinicQueueTicket> waitingTickets = lambdaQuery()
-                .in(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.WAITING, StatusConstant.QueueTicket.PASSED)
-                .orderByAsc(ClinicQueueTicket::getId)
-                .last("LIMIT 10")
-                .list();
-
         List<QueueScreenVO.WaitingTicketVO> waitingList = new ArrayList<>();
         int seq = 1;
         for (ClinicQueueTicket t : waitingTickets) {
-            ClinicDept dept = clinicDeptMapper.selectById(t.getDeptId());
+            ClinicDept dept = allDeptMap.get(t.getDeptId());
             String deptName = dept != null ? dept.getDeptName() : "综合门诊";
-            String maskedPetName = resolveMaskedPetName(t.getAppointmentId());
+            ClinicAppointment app = appointmentMap.get(t.getAppointmentId());
+            String maskedPetName = app != null ? maskPetName(petMap.get(app.getPetId())) : "爱宠**";
 
             waitingList.add(QueueScreenVO.WaitingTicketVO.builder()
                     .ticketNo(t.getTicketNo())
@@ -208,6 +269,25 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
                 .build();
     }
 
+    private String resolveDoctorName(ClinicDoctor doc, Map<Long, SysUser> userMap) {
+        if (doc != null && doc.getUserId() != null) {
+            SysUser u = userMap.get(doc.getUserId());
+            if (u != null && StrUtil.isNotBlank(u.getRealName())) {
+                return u.getRealName();
+            }
+        }
+        return "值班兽医师";
+    }
+
+    private String maskPetName(PetInfo pet) {
+        if (pet != null && StrUtil.isNotBlank(pet.getName())) {
+            String name = pet.getName();
+            if (name.length() <= 1) return name + "*";
+            return name.charAt(0) + "**";
+        }
+        return "爱宠**";
+    }
+
     @Override
     public List<ClinicQueueTicket> getWaitingQueue(Long deptId) {
         return lambdaQuery()
@@ -218,19 +298,5 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
                         StatusConstant.QueueTicket.PASSED)
                 .orderByAsc(ClinicQueueTicket::getId)
                 .list();
-    }
-
-    private String resolveMaskedPetName(Long appointmentId) {
-        if (appointmentId == null) return "宠物**";
-        ClinicAppointment appointment = clinicAppointmentMapper.selectById(appointmentId);
-        if (appointment != null && appointment.getPetId() != null) {
-            PetInfo pet = petInfoMapper.selectById(appointment.getPetId());
-            if (pet != null && StrUtil.isNotBlank(pet.getName())) {
-                String name = pet.getName();
-                if (name.length() <= 1) return name + "*";
-                return name.charAt(0) + "**";
-            }
-        }
-        return "爱宠**";
     }
 }

@@ -1,7 +1,8 @@
 package com.petclinic.dto;
 
-import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+
+import java.math.BigDecimal;
 
 /**
  * 门诊退款申请请求
@@ -9,13 +10,14 @@ import lombok.Data;
 @Data
 public class BillRefundRequest {
 
-    @NotNull(message = "账单ID不能为空")
     private Long billId;
 
     /**
      * 若部分退款，则指定退款收费明细项 ID
      */
     private Long billItemId;
+
+    private BigDecimal refundAmount;
 
     private String refundReason;
 }

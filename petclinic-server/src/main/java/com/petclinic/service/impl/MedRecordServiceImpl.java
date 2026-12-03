@@ -17,6 +17,7 @@ import com.petclinic.entity.PetInfo;
 import com.petclinic.mapper.ClinicVisitMapper;
 import com.petclinic.mapper.MedRecordLogMapper;
 import com.petclinic.mapper.MedRecordMapper;
+import com.petclinic.mapper.PetInfoMapper;
 import com.petclinic.service.MedRecordService;
 import com.petclinic.service.PetService;
 import lombok.RequiredArgsConstructor;
@@ -38,6 +39,7 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
 
     private final MedRecordLogMapper medRecordLogMapper;
     private final PetService petService;
+    private final PetInfoMapper petInfoMapper;
     private final ClinicVisitMapper clinicVisitMapper;
 
     private void fillMissingFieldsFromVisit(MedRecordCreateRequest request) {
@@ -64,12 +66,12 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
             if (StatusConstant.MedRecord.SUBMITTED.equals(existing.getStatus())) {
                 throw new BusinessException(ErrorCode.RECORD_SUBMITTED_LOCKED);
             }
-            existing.setChiefComplaint(request.getChiefComplaint());
-            existing.setPresentIllness(request.getPresentIllness());
-            existing.setPhysicalExam(request.getPhysicalExam());
-            existing.setDiagnosis(request.getDiagnosis());
-            existing.setMedicalAdvice(request.getMedicalAdvice());
-            existing.setWeight(request.getWeight());
+            existing.setChiefComplaint(StrUtil.blankToDefault(request.getChiefComplaint(), ""));
+            existing.setPresentIllness(StrUtil.blankToDefault(request.getPresentIllness(), ""));
+            existing.setPhysicalExam(StrUtil.blankToDefault(request.getPhysicalExam(), ""));
+            existing.setDiagnosis(StrUtil.blankToDefault(request.getDiagnosis(), ""));
+            existing.setMedicalAdvice(StrUtil.blankToDefault(request.getMedicalAdvice(), ""));
+            existing.setWeight(request.getWeight() != null ? request.getWeight() : BigDecimal.ZERO);
             updateById(existing);
             return existing;
         }
@@ -78,12 +80,12 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
                 .visitId(request.getVisitId())
                 .petId(request.getPetId())
                 .doctorId(request.getDoctorId())
-                .chiefComplaint(request.getChiefComplaint())
-                .presentIllness(request.getPresentIllness())
-                .physicalExam(request.getPhysicalExam())
-                .diagnosis(request.getDiagnosis())
-                .medicalAdvice(request.getMedicalAdvice())
-                .weight(request.getWeight())
+                .chiefComplaint(StrUtil.blankToDefault(request.getChiefComplaint(), ""))
+                .presentIllness(StrUtil.blankToDefault(request.getPresentIllness(), ""))
+                .physicalExam(StrUtil.blankToDefault(request.getPhysicalExam(), ""))
+                .diagnosis(StrUtil.blankToDefault(request.getDiagnosis(), ""))
+                .medicalAdvice(StrUtil.blankToDefault(request.getMedicalAdvice(), ""))
+                .weight(request.getWeight() != null ? request.getWeight() : BigDecimal.ZERO)
                 .status(StatusConstant.MedRecord.DRAFT)
                 .build();
         save(record);
@@ -95,7 +97,6 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
     @Transactional(rollbackFor = Exception.class)
     public MedRecord submitRecord(MedRecordCreateRequest request) {
         fillMissingFieldsFromVisit(request);
-        // 1. 规则6校验: 主诉、诊断、就诊体重必填
         if (StrUtil.isBlank(request.getChiefComplaint())) {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "主诉为必填项");
         }
@@ -116,10 +117,10 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
         record.setPetId(request.getPetId());
         record.setDoctorId(request.getDoctorId());
         record.setChiefComplaint(request.getChiefComplaint());
-        record.setPresentIllness(request.getPresentIllness());
-        record.setPhysicalExam(request.getPhysicalExam());
+        record.setPresentIllness(StrUtil.blankToDefault(request.getPresentIllness(), ""));
+        record.setPhysicalExam(StrUtil.blankToDefault(request.getPhysicalExam(), ""));
         record.setDiagnosis(request.getDiagnosis());
-        record.setMedicalAdvice(request.getMedicalAdvice());
+        record.setMedicalAdvice(StrUtil.blankToDefault(request.getMedicalAdvice(), ""));
         record.setWeight(request.getWeight());
         record.setStatus(StatusConstant.MedRecord.SUBMITTED);
         record.setSubmittedTime(LocalDateTime.now());
@@ -130,13 +131,11 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
             save(record);
         }
 
-        // 2. 同步更新宠物档案最新体重 (规则6: 宠物成长体重曲线)
         petService.lambdaUpdate()
                 .set(PetInfo::getWeight, request.getWeight())
                 .eq(PetInfo::getId, request.getPetId())
                 .update();
 
-        // 3. 关联就诊单流转为待缴费 (先诊后付 规则7) 并设置复诊建议 (规则9)
         ClinicVisit visit = clinicVisitMapper.selectById(request.getVisitId());
         if (visit != null) {
             visit.setStatus(StatusConstant.Visit.TO_PAY);
@@ -159,7 +158,6 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
             throw new BusinessException(ErrorCode.NOT_FOUND, "目标病历不存在");
         }
 
-        // 规则6: 只有已提交归档的病历，修正补充必须通过追加记录
         MedRecordLog recordLog = MedRecordLog.builder()
                 .recordId(request.getRecordId())
                 .doctorId(request.getDoctorId())
@@ -204,7 +202,13 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
             query.eq(MedRecord::getDoctorId, doctorId);
         }
         if (ownerId != null) {
-            query.eq(MedRecord::getPetId, ownerId);
+            List<Long> ownerPetIds = petInfoMapper.selectList(
+                    new LambdaQueryWrapper<PetInfo>().eq(PetInfo::getOwnerId, ownerId)
+            ).stream().map(PetInfo::getId).toList();
+            if (ownerPetIds.isEmpty()) {
+                return page;
+            }
+            query.in(MedRecord::getPetId, ownerPetIds);
         }
         query.orderByDesc(MedRecord::getId);
         return page(page, query);

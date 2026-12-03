@@ -6,7 +6,7 @@
  * - 全局 Loading 防重
  */
 
-export const BASE_URL = 'http://localhost:8080/api/v1'
+export const BASE_URL = import.meta.env.VITE_API_BASE_URL || (typeof window !== 'undefined' ? '/api/v1' : 'http://localhost:8080/api/v1')
 
 let activeLoadingCount = 0
 

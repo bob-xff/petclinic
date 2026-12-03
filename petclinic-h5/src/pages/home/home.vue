@@ -1,188 +1,203 @@
 <template>
-  <view class="home-page safe-bottom">
-    <!-- 顶部主理区与搜索栏 -->
-    <view class="top-header">
-      <view class="header-main">
-        <view class="greeting-box">
-          <text class="greeting-text">
-            {{ userStore.userInfo ? ('你好，' + (userStore.userInfo.realName || '铲屎官')) : '欢迎来到小萌兽宠物医院' }}
-          </text>
-          <text class="sub-greeting">专业守护 · 让爱宠健康无忧</text>
+  <view class="medipaw-h5-home safe-bottom">
+    <!-- 1. 顶部品牌栏 -->
+    <view class="brand-top-header">
+      <view class="brand-identity">
+        <view class="brand-badge-icon">
+          <text class="paw-icon">🐾</text>
         </view>
-        <view class="msg-bell" @tap="navTo('/pages/message/message', true)">
-          <text class="bell-icon">🔔</text>
-          <view v-if="unreadCount > 0" class="badge-dot">{{ unreadCount }}</view>
+        <view class="brand-text-col">
+          <text class="brand-name">小萌宠门诊 · 旗舰总院</text>
+          <text class="brand-tagline">Clinical Precision × Biological Warmth</text>
         </view>
       </view>
 
-      <!-- 搜索框 -->
-      <view class="search-bar" @tap="handleSearchTap">
-        <text class="search-icon">🔍</text>
-        <text class="search-placeholder">搜索科室 / 医生 / 疫苗项目 / 常见病状</text>
+      <view class="header-msg-bell" @tap="navTo('/pages/message/message', true)">
+        <text class="bell-emoji">🔔</text>
+        <view v-if="unreadCount > 0" class="unread-dot">{{ unreadCount }}</view>
       </view>
     </view>
 
-    <!-- 主体内容区域 -->
-    <view class="content-body">
-      <!-- 1. 我的宠物 横向滚动卡片区 -->
-      <view class="section-container">
-        <view class="section-title-bar">
-          <text class="title">我的宠物档案</text>
-          <text class="more-link" @tap="navTo('/pages/pet/list')">全部宠物 ({{ pets.length }}) ›</text>
+    <!-- 2. 智能就医动态岛 (航空登机牌样式 · 根据就诊状态自动变形) -->
+    <view class="boarding-pass-island" :class="activeVisit.status">
+      <!-- 登机牌左右半圆物理打孔缺口 -->
+      <view class="punch-hole left"></view>
+      <view class="punch-hole right"></view>
+
+      <!-- 登机牌头部 -->
+      <view class="pass-head">
+        <view class="clinic-room-tag">
+          <text class="pulse-dot"></text>
+          <text class="room-title">{{ activeVisit.deptName }} · {{ activeVisit.roomName }}</text>
+        </view>
+        <view class="pass-status-pill" :class="activeVisit.status">
+          {{ getBoardingStatusLabel(activeVisit.status) }}
+        </view>
+      </view>
+
+      <!-- 登机牌核心内容体 -->
+      <!-- A: 候诊/呼叫态 -->
+      <view v-if="activeVisit.status === 'CALLING' || activeVisit.status === 'WAITING'" class="pass-body calling-mode">
+        <view class="ticket-hero-line">
+          <text class="big-ticket-num">{{ activeVisit.ticketNumber }}</text>
+          <view class="pet-patient-meta">
+            <text class="pet-name">{{ activeVisit.petName }}</text>
+            <text class="doc-duty">{{ activeVisit.doctorName }} 主治</text>
+          </view>
         </view>
 
-        <scroll-view class="pet-scroll-x" scroll-x="true" show-scrollbar="false">
-          <view class="pet-scroll-content">
-            <view
-              v-for="p in pets"
-              :key="p.id"
-              class="pet-chip-card"
-              :class="{ active: currentPet?.id === p.id }"
-              @tap="selectPet(p)"
-            >
-              <view class="chip-avatar">
-                <text class="emoji">{{ p.species === 'cat' ? '🐱' : '🐶' }}</text>
+        <view class="queue-eta-progress">
+          <view class="eta-text-row">
+            <text class="eta-highlight">前方还有 {{ activeVisit.aheadCount }} 位</text>
+            <text class="eta-time">预计等候约 {{ activeVisit.aheadCount * 6 }} 分钟</text>
+          </view>
+          <view class="progress-bar-track">
+            <view class="progress-bar-fill" :style="{ width: activeVisit.status === 'CALLING' ? '100%' : '65%' }"></view>
+          </view>
+        </view>
+      </view>
+
+      <!-- B: 待缴费态 (暖琥珀高亮) -->
+      <view v-else-if="activeVisit.status === 'PENDING_PAY'" class="pass-body payment-mode" @tap="navTo('/pages/bill/pay')">
+        <view class="pay-alert-title">
+          <text class="warn-icon">💰</text>
+          <text class="pay-text">{{ activeVisit.doctorName }} 医生已完成接诊 · 待缴费</text>
+        </view>
+        <view class="pay-amount-action">
+          <text class="amount-val">¥{{ activeVisit.totalAmount.toFixed(2) }}</text>
+          <button class="pay-cta-btn">立即去缴费 ›</button>
+        </view>
+      </view>
+
+      <!-- C: 已预约态 -->
+      <view v-else class="pass-body booked-mode">
+        <view class="booked-info-row">
+          <text class="booked-time-slot">预约时段: {{ activeVisit.timeSlot }}</text>
+          <text class="booked-code">预约凭码: {{ activeVisit.appointCode }}</text>
+        </view>
+        <button class="checkin-qr-btn" @tap="navTo('/pages/queue/progress')">
+          📱 出示签到二维码
+        </button>
+      </view>
+
+      <!-- 登机牌撕裂虚线底栏 -->
+      <view class="pass-tear-line"></view>
+      <view class="pass-footer-tip">
+        <text class="rule-tip">先诊后付 · 一人一号一宠 · 到店前台扫码即出排队号</text>
+      </view>
+    </view>
+
+    <!-- 3. 拟物化多宠「健康护照卡」 (横向堆叠滑动) -->
+    <view class="passport-swiper-section">
+      <view class="section-title-row">
+        <text class="section-title">爱宠健康护照</text>
+        <text class="add-pet-btn" @tap="navTo('/pages/pet/list')">+ 添加爱宠</text>
+      </view>
+
+      <scroll-view class="passport-scroll-x" scroll-x="true" show-scrollbar="false">
+        <view class="passport-cards-row">
+          <view
+            v-for="pet in petList"
+            :key="pet.id"
+            class="health-passport-card"
+            :class="pet.species === '猫' ? 'feline-card' : (pet.species === '犬' ? 'canine-card' : 'exotic-card')"
+            @tap="navTo('/pages/pet/detail?id=' + pet.id)"
+          >
+            <!-- 卡片水印 -->
+            <view class="card-paw-watermark">🐾</view>
+
+            <!-- 顶部身份信息 -->
+            <view class="passport-top-row">
+              <view class="avatar-ring">
+                <text class="species-emoji">{{ pet.species === '猫' ? '🐱' : (pet.species === '犬' ? '🐶' : '🐰') }}</text>
               </view>
-              <view class="chip-info">
-                <view class="chip-name-row">
-                  <text class="name">{{ p.name }}</text>
-                  <text class="gender" :class="p.gender === '公' ? 'male' : 'female'">{{ p.gender === '公' ? '♂' : '♀' }}</text>
+              <view class="pet-bio">
+                <view class="name-pill-row">
+                  <text class="pet-name">{{ pet.name }}</text>
+                  <text class="gender-pill">{{ pet.gender }} ({{ pet.neutered ? '已绝育' : '未绝育' }})</text>
                 </view>
-                <text class="breed">{{ p.breed }}</text>
-                <text class="weight">{{ p.weight }} kg</text>
+                <text class="breed-text">{{ pet.breed }} · {{ pet.age }} (相当于人类{{ pet.humanAge }}岁)</text>
               </view>
-              <view v-if="currentPet?.id === p.id" class="check-mark">✓</view>
+              <view class="weight-badge">
+                <text class="w-val">{{ pet.weight }}</text>
+                <text class="w-unit">kg</text>
+              </view>
             </view>
 
-            <!-- 添加新宠物卡片 -->
-            <view class="pet-chip-card add-card" @tap="navTo('/pages/pet/list')">
-              <view class="add-icon">+</view>
-              <text class="add-text">添加宠物</text>
+            <!-- 底部 3 枚健康状态胶囊 -->
+            <view class="passport-capsules-row">
+              <view class="status-capsule vaccine">
+                <text class="cap-icon">🛡️</text>
+                <text class="cap-text">核心疫苗保护中</text>
+              </view>
+              <view class="status-capsule deworm">
+                <text class="cap-icon">💊</text>
+                <text class="cap-text">驱虫剩 5 天</text>
+              </view>
+              <view class="status-capsule record">
+                <text class="cap-icon">❤️</text>
+                <text class="cap-text">健康档完善</text>
+              </view>
             </view>
           </view>
-        </scroll-view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <!-- 4. 核心 4 列金刚区 -->
+    <view class="core-action-grid">
+      <view class="action-item" @tap="navTo('/pages/appointment/appointment', true)">
+        <view class="action-icon-circle teal-bg">
+          <text class="action-icon">📅</text>
+        </view>
+        <text class="action-title">预约挂号</text>
+        <text class="action-sub">爪印余号网格</text>
       </view>
 
-      <!-- 2. 快捷操作 4 宫格 -->
-      <view class="section-container">
-        <view class="grid-card">
-          <view class="grid-item" @tap="navTo('/pages/appointment/appointment', true)">
-            <view class="grid-icon-wrap icon-appointment">
-              <text class="grid-icon">📅</text>
-            </view>
-            <text class="grid-label">预约挂号</text>
-            <text class="grid-desc">精准分时段</text>
-          </view>
-
-          <view class="grid-item" @tap="navTo('/pages/queue/progress')">
-            <view class="grid-icon-wrap icon-queue">
-              <text class="grid-icon">📢</text>
-            </view>
-            <text class="grid-label">候诊叫号</text>
-            <text class="grid-desc">实时看进度</text>
-          </view>
-
-          <view class="grid-item" @tap="navTo('/pages/vaccine/list')">
-            <view class="grid-icon-wrap icon-vaccine">
-              <text class="grid-icon">💉</text>
-            </view>
-            <text class="grid-label">电子疫苗本</text>
-            <text class="grid-desc">到期智能提醒</text>
-          </view>
-
-          <view class="grid-item" @tap="navTo('/pages/bill/pay')">
-            <view class="grid-icon-wrap icon-bill">
-              <text class="grid-icon">💳</text>
-            </view>
-            <text class="grid-label">门诊缴费</text>
-            <text class="grid-desc">先诊后付</text>
-          </view>
+      <view class="action-item" @tap="navTo('/pages/record/detail')">
+        <view class="action-icon-circle blue-bg">
+          <text class="action-icon">📋</text>
         </view>
+        <text class="action-title">电子病历</text>
+        <text class="action-sub">宠主易读指引</text>
       </view>
 
-      <!-- 3. 今日就诊与健康提醒列表 -->
-      <view class="section-container">
-        <view class="section-title-bar">
-          <text class="title">今日提醒与待办</text>
-          <text class="tag-today">TODAY</text>
+      <view class="action-item" @tap="navTo('/pages/vaccine/list')">
+        <view class="action-icon-circle amber-bg">
+          <text class="action-icon">💉</text>
         </view>
-
-        <!-- 今日预约提醒卡片 -->
-        <view v-if="todayAppointment" class="reminder-card appointment-alert" @tap="navTo('/pages/appointment/detail?id=' + todayAppointment.id)">
-          <view class="remind-icon-box">🩺</view>
-          <view class="remind-content">
-            <view class="remind-title-row">
-              <text class="remind-title">今日门诊预约</text>
-              <text class="status-badge orange">待签到</text>
-            </view>
-            <text class="remind-detail">
-              {{ todayAppointment.petName }} · {{ todayAppointment.deptName }} ({{ todayAppointment.doctorName }})
-            </text>
-            <text class="remind-time">就诊时段：{{ todayAppointment.timeSlot }}</text>
-          </view>
-          <button class="remind-action-btn" @tap.stop="navTo('/pages/queue/progress')">
-            去签到
-          </button>
-        </view>
-
-        <!-- 疫苗到期提醒卡片 -->
-        <view v-if="vaccineReminder" class="reminder-card vaccine-alert" @tap="navTo('/pages/vaccine/list')">
-          <view class="remind-icon-box green">💉</view>
-          <view class="remind-content">
-            <view class="remind-title-row">
-              <text class="remind-title">疫苗接种预警</text>
-              <text class="status-badge green">7天内到期</text>
-            </view>
-            <text class="remind-detail">
-              {{ vaccineReminder.petName }} 的「{{ vaccineReminder.vaccineName }}」将于 {{ vaccineReminder.dueDate }} 到期
-            </text>
-            <text class="remind-time">请合理安排时间前来接种强化针</text>
-          </view>
-          <button class="remind-action-btn green-btn" @tap.stop="navTo('/pages/appointment/appointment', true)">
-            去预约
-          </button>
-        </view>
-
-        <!-- 待缴费提醒 -->
-        <view v-if="unpaidBill" class="reminder-card bill-alert" @tap="navTo('/pages/bill/pay')">
-          <view class="remind-icon-box yellow">💰</view>
-          <view class="remind-content">
-            <view class="remind-title-row">
-              <text class="remind-title">待结算费用单</text>
-              <text class="status-badge yellow">待缴费</text>
-            </view>
-            <text class="remind-detail">
-              {{ unpaidBill.petName }} 门诊开立处方及检查项，共计 ¥{{ unpaidBill.amount }}
-            </text>
-            <text class="remind-time">缴费后即可前往药房取药或执行检查</text>
-          </view>
-          <button class="remind-action-btn yellow-btn" @tap.stop="navTo('/pages/bill/pay')">
-            去缴费
-          </button>
-        </view>
+        <text class="action-title">疫苗驱虫</text>
+        <text class="action-sub">免疫防护盾</text>
       </view>
 
-      <!-- 4. 门诊服务须知与爱宠科普条 -->
-      <view class="section-container">
-        <view class="tips-card">
-          <view class="tips-header">
-            <text class="tips-badge">门诊须知</text>
-            <text class="tips-title">小萌兽就医规则速查</text>
-          </view>
-          <view class="tips-body">
-            <view class="tip-line">
-              <text class="dot">•</text>
-              <text class="text">就诊模式：严格遵循“先诊后付”，接诊后凭账单执行检查与发药</text>
-            </view>
-            <view class="tip-line">
-              <text class="dot">•</text>
-              <text class="text">取消政策：预约前2小时可无责自主取消，30天内爽约2次限制预约7天</text>
-            </view>
-            <view class="tip-line">
-              <text class="dot">•</text>
-              <text class="text">签到时间：预约时段前30分钟开放签到，迟到15分钟内保留原号</text>
-            </view>
-          </view>
+      <view class="action-item" @tap="navTo('/pages/bill/pay')">
+        <view class="action-icon-circle green-bg">
+          <text class="action-icon">💳</text>
+        </view>
+        <text class="action-title">费用账单</text>
+        <text class="action-sub">先诊后付结算</text>
+      </view>
+    </view>
+
+    <!-- 5. 近期就诊动态流 -->
+    <view class="recent-visits-section">
+      <view class="section-title-row">
+        <text class="section-title">近期门诊健康动态</text>
+        <text class="more-link" @tap="navTo('/pages/record/detail')">查看全部病历 ›</text>
+      </view>
+
+      <view class="recent-visit-card" @tap="navTo('/pages/record/detail')">
+        <view class="card-head-row">
+          <text class="date-chip">2026-11-21 门诊初诊</text>
+          <text class="status-chip completed">✓ 已归档</text>
+        </view>
+        <view class="visit-summary-text">
+          <text class="diag-bold">诊断：急性胃肠炎</text>
+          <text class="doc-sign">主治兽医：李明 · 1号内科诊室</text>
+        </view>
+        <view class="presc-summary-tags">
+          <text class="mini-tag">💊 速诺片 x1</text>
+          <text class="mini-tag">🔬 全血细胞CBC</text>
         </view>
       </view>
     </view>
@@ -190,509 +205,638 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
-import { onPullDownRefresh } from '@dcloudio/uni-app'
-import { useUserStore } from '../../store/user'
-import * as notificationApi from '../../api/notification'
+import { ref } from 'vue'
 
-const userStore = useUserStore()
+const unreadCount = ref(1)
 
-const pets = computed(() => userStore.petList)
-const currentPet = computed(() => userStore.currentPet)
-const unreadCount = ref(2)
-
-// 演示提醒数据
-const todayAppointment = ref({
-  id: 201,
-  petName: '奥利奥 (Oreo)',
-  deptName: '1号内科诊室',
-  doctorName: '李主任',
-  timeSlot: '09:30~10:00',
-  status: 0
-})
-
-const vaccineReminder = ref({
+// 进行中的就诊单 (动态登机牌)
+const activeVisit = ref({
+  status: 'CALLING', // 'BOOKED' | 'WAITING' | 'CALLING' | 'PENDING_PAY' | 'PAID'
+  deptName: '小动物全科内科',
+  roomName: '1号诊室',
+  ticketNumber: 'A003',
   petName: '奥利奥',
-  vaccineName: '猫三联核心疫苗(第二针)',
-  dueDate: '2026-11-24'
+  doctorName: '李明',
+  aheadCount: 2,
+  totalAmount: 268.0,
+  appointCode: 'AP202611210012',
+  timeSlot: '09:30-10:00'
 })
 
-const unpaidBill = ref({
-  petName: '旺财',
-  amount: '185.00'
-})
-
-onMounted(async () => {
-  await loadData()
-})
-
-onPullDownRefresh(async () => {
-  await loadData()
-  uni.stopPullDownRefresh()
-})
-
-async function loadData() {
-  if (userStore.token) {
-    await userStore.fetchPets()
-    try {
-      const res = await notificationApi.getUnreadCount()
-      if (res && res.count !== undefined) {
-        unreadCount.value = res.count
-      }
-    } catch (e) {
-      // 演示保底
-    }
+// 多宠健康护照数据
+const petList = ref([
+  {
+    id: 1,
+    name: '奥利奥',
+    species: '猫',
+    breed: '布偶猫',
+    gender: '公',
+    neutered: false,
+    age: '1岁6月',
+    humanAge: 20,
+    weight: 4.20
+  },
+  {
+    id: 2,
+    name: '皮皮',
+    species: '犬',
+    breed: '柯基犬',
+    gender: '公',
+    neutered: true,
+    age: '3岁2月',
+    humanAge: 28,
+    weight: 11.40
   }
+])
+
+const getBoardingStatusLabel = (status) => {
+  if (status === 'CALLING') return '📢 正在呼叫'
+  if (status === 'WAITING') return '● 候诊等待中'
+  if (status === 'PENDING_PAY') return '⚠️ 待缴费'
+  if (status === 'PAID') return '✓ 已缴费'
+  return '✓ 已预约'
 }
 
-function selectPet(pet) {
-  userStore.setCurrentPet(pet)
-  uni.showToast({
-    title: `已切换当前宠物: ${pet.name}`,
-    icon: 'none'
-  })
-}
-
-function navTo(url, isTab = false) {
+const navTo = (url, isTab = false) => {
   if (isTab) {
     uni.switchTab({ url })
   } else {
     uni.navigateTo({ url })
   }
 }
-
-function handleSearchTap() {
-  uni.showToast({
-    title: '支持输入内科/外科/医生名快捷搜索',
-    icon: 'none'
-  })
-}
 </script>
 
-<style lang="scss" scoped>
-.home-page {
-  min-height: 100vh;
-  background-color: $bg-page;
+<style scoped lang="scss">
+.medipaw-h5-home {
+  min-height: 100dvh;
+  max-width: 100%;
+  overflow-x: hidden;
+  background-color: #F4F6F3;
+  background-image:
+    radial-gradient(85% 40% at 0% 0%, rgba(13, 148, 136, 0.09) 0%, transparent 65%),
+    radial-gradient(70% 35% at 100% 35%, rgba(245, 158, 11, 0.06) 0%, transparent 65%);
+  padding: clamp(12px, 3.5vw, 18px) clamp(12px, 3.5vw, 16px) calc(28px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', Arial, sans-serif;
 }
 
-.top-header {
-  background: $primary-gradient;
-  padding: 40rpx 32rpx 36rpx;
-  border-bottom-left-radius: 40rpx;
-  border-bottom-right-radius: 40rpx;
-
-  .header-main {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 28rpx;
-
-    .greeting-box {
-      .greeting-text {
-        font-size: 38rpx;
-        font-weight: bold;
-        color: #ffffff;
-        display: block;
-        margin-bottom: 6rpx;
-      }
-      .sub-greeting {
-        font-size: 22rpx;
-        color: rgba(255, 255, 255, 0.85);
-      }
-    }
-
-    .msg-bell {
-      width: 76rpx;
-      height: 76rpx;
-      background: rgba(255, 255, 255, 0.25);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-
-      .bell-icon {
-        font-size: 38rpx;
-      }
-
-      .badge-dot {
-        position: absolute;
-        top: 2rpx;
-        right: 2rpx;
-        background: $danger;
-        color: #ffffff;
-        font-size: 20rpx;
-        min-width: 32rpx;
-        height: 32rpx;
-        line-height: 32rpx;
-        text-align: center;
-        border-radius: 16rpx;
-        font-weight: bold;
-        padding: 0 6rpx;
-      }
-    }
-  }
-
-  .search-bar {
-    display: flex;
-    align-items: center;
-    background: #ffffff;
-    height: 80rpx;
-    border-radius: $radius-round;
-    padding: 0 28rpx;
-    box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.08);
-
-    .search-icon {
-      font-size: 32rpx;
-      margin-right: 16rpx;
-    }
-
-    .search-placeholder {
-      font-size: 26rpx;
-      color: $text-placeholder;
-    }
-  }
-}
-
-.content-body {
-  padding: 24rpx;
-
-  .section-container {
-    margin-bottom: 28rpx;
-
-    .section-title-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16rpx;
-      padding: 0 4rpx;
-
-      .title {
-        font-size: 32rpx;
-        font-weight: bold;
-        color: $text-main;
-      }
-
-      .more-link {
-        font-size: 24rpx;
-        color: $text-secondary;
-      }
-
-      .tag-today {
-        font-size: 20rpx;
-        font-weight: 800;
-        color: $primary;
-        background: $primary-light;
-        padding: 2rpx 12rpx;
-        border-radius: $radius-sm;
-      }
-    }
-  }
-}
-
-/* 宠物横向滚动 */
-.pet-scroll-x {
-  white-space: nowrap;
-  width: 100%;
-
-  .pet-scroll-content {
-    display: inline-flex;
-    gap: 20rpx;
-    padding: 6rpx 4rpx;
-
-    .pet-chip-card {
-      display: inline-flex;
-      align-items: center;
-      width: 380rpx;
-      background: #ffffff;
-      border-radius: $radius-base;
-      padding: 20rpx;
-      box-shadow: $shadow-base;
-      position: relative;
-      border: 3rpx solid transparent;
-      box-sizing: border-box;
-
-      &.active {
-        border-color: $primary;
-        background: #FFFBF6;
-      }
-
-      .chip-avatar {
-        width: 80rpx;
-        height: 80rpx;
-        border-radius: 40rpx;
-        background: #FFF2E6;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 18rpx;
-
-        .emoji {
-          font-size: 42rpx;
-        }
-      }
-
-      .chip-info {
-        flex: 1;
-        overflow: hidden;
-
-        .chip-name-row {
-          display: flex;
-          align-items: center;
-          margin-bottom: 6rpx;
-
-          .name {
-            font-size: 28rpx;
-            font-weight: bold;
-            color: $text-main;
-            margin-right: 8rpx;
-          }
-
-          .gender {
-            font-size: 22rpx;
-            font-weight: bold;
-            &.male { color: #1890FF; }
-            &.female { color: #FF69B4; }
-          }
-        }
-
-        .breed {
-          font-size: 22rpx;
-          color: $text-secondary;
-          display: block;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-
-        .weight {
-          font-size: 22rpx;
-          color: $primary;
-          font-weight: 500;
-        }
-      }
-
-      .check-mark {
-        position: absolute;
-        top: 12rpx;
-        right: 12rpx;
-        width: 32rpx;
-        height: 32rpx;
-        background: $primary;
-        color: #ffffff;
-        border-radius: 50%;
-        font-size: 20rpx;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-weight: bold;
-      }
-
-      &.add-card {
-        width: 220rpx;
-        flex-direction: column;
-        justify-content: center;
-        border: 2rpx dashed #D9D9D9;
-        background: #FAFAFA;
-
-        .add-icon {
-          font-size: 44rpx;
-          color: $primary;
-          font-weight: bold;
-          line-height: 1;
-          margin-bottom: 6rpx;
-        }
-        .add-text {
-          font-size: 24rpx;
-          color: $text-secondary;
-        }
-      }
-    }
-  }
-}
-
-/* 4 宫格快捷区 */
-.grid-card {
+/* 1. 顶部品牌栏 */
+.brand-top-header {
   display: flex;
-  background: #ffffff;
-  border-radius: $radius-lg;
-  padding: 30rpx 16rpx;
-  box-shadow: $shadow-base;
-
-  .grid-item {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-
-    &:active {
-      opacity: 0.8;
-    }
-
-    .grid-icon-wrap {
-      width: 96rpx;
-      height: 96rpx;
-      border-radius: 28rpx;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 12rpx;
-
-      &.icon-appointment { background: #FFF4E8; }
-      &.icon-queue { background: #E8F4FF; }
-      &.icon-vaccine { background: #EDF9E8; }
-      &.icon-bill { background: #FFF9E6; }
-
-      .grid-icon {
-        font-size: 46rpx;
-      }
-    }
-
-    .grid-label {
-      font-size: 26rpx;
-      font-weight: 600;
-      color: $text-main;
-      margin-bottom: 4rpx;
-    }
-
-    .grid-desc {
-      font-size: 20rpx;
-      color: $text-placeholder;
-    }
-  }
-}
-
-/* 提醒卡片 */
-.reminder-card {
-  background: #ffffff;
-  border-radius: $radius-base;
-  padding: 24rpx;
-  margin-bottom: 18rpx;
-  box-shadow: $shadow-base;
-  display: flex;
+  justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 
-  .remind-icon-box {
-    width: 80rpx;
-    height: 80rpx;
-    border-radius: 20rpx;
-    background: $primary-light;
+  .brand-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+
+    .brand-badge-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, #0D7A6F 0%, #14B8A6 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(13, 122, 111, 0.25);
+
+      .paw-icon {
+        font-size: 19px;
+      }
+    }
+
+    .brand-text-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+
+      .brand-name {
+        font-size: clamp(14px, 4vw, 16px);
+        font-weight: 800;
+        color: #0F172A;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .brand-tagline {
+        font-size: 10px;
+        color: #0D7A6F;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+
+  .header-msg-bell {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    flex-shrink: 0;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 40rpx;
-    margin-right: 20rpx;
-    flex-shrink: 0;
 
-    &.green { background: #F6FFED; }
-    &.yellow { background: #FFFBE6; }
-  }
+    .bell-emoji {
+      font-size: 16px;
+    }
 
-  .remind-content {
-    flex: 1;
-    overflow: hidden;
-
-    .remind-title-row {
+    .unread-dot {
+      position: absolute;
+      top: -3px;
+      right: -3px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 3px;
+      border-radius: 999px;
+      background: #DC2626;
+      color: #ffffff;
+      font-size: 9px;
       display: flex;
       align-items: center;
-      margin-bottom: 6rpx;
-
-      .remind-title {
-        font-size: 28rpx;
-        font-weight: 600;
-        color: $text-main;
-        margin-right: 12rpx;
-      }
-
-      .status-badge {
-        font-size: 20rpx;
-        padding: 2rpx 12rpx;
-        border-radius: $radius-round;
-        font-weight: 500;
-
-        &.orange { background: $primary-light; color: $primary; }
-        &.green { background: #F6FFED; color: #52C41A; }
-        &.yellow { background: #FFFBE6; color: #FAAD14; }
-      }
+      justify-content: center;
+      font-weight: 700;
+      border: 1.5px solid #FFFFFF;
     }
-
-    .remind-detail {
-      font-size: 24rpx;
-      color: $text-regular;
-      display: block;
-      margin-bottom: 4rpx;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .remind-time {
-      font-size: 22rpx;
-      color: $text-secondary;
-      display: block;
-    }
-  }
-
-  .remind-action-btn {
-    margin-left: 16rpx;
-    height: 60rpx;
-    line-height: 60rpx;
-    padding: 0 24rpx;
-    font-size: 24rpx;
-    border-radius: $radius-round;
-    background: $primary;
-    color: #ffffff;
-    border: none;
-    flex-shrink: 0;
-
-    &.green-btn { background: #52C41A; }
-    &.yellow-btn { background: #FAAD14; }
   }
 }
 
-/* 门诊须知卡片 */
-.tips-card {
-  background: #ffffff;
-  border-radius: $radius-base;
-  padding: 24rpx;
-  box-shadow: $shadow-base;
+/* 2. 航空登机牌式就医动态岛 */
+.boarding-pass-island {
+  position: relative;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 20px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+  padding: clamp(14px, 3.8vw, 18px);
+  margin-bottom: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(13, 122, 111, 0.14);
 
-  .tips-header {
+  &.CALLING {
+    border-color: #F59E0B;
+    background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
+    box-shadow: 0 10px 28px rgba(245, 158, 11, 0.14);
+  }
+
+  &.PENDING_PAY {
+    border-color: #D97706;
+    background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
+  }
+
+  .punch-hole {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    background: #F4F6F3;
+    border-radius: 50%;
+    bottom: 26px;
+    z-index: 2;
+
+    &.left { left: -8px; }
+    &.right { right: -8px; }
+  }
+
+  .pass-head {
     display: flex;
+    justify-content: space-between;
     align-items: center;
-    margin-bottom: 16rpx;
+    margin-bottom: 12px;
 
-    .tips-badge {
-      font-size: 20rpx;
-      background: #E8F4FF;
-      color: #1890FF;
-      padding: 2rpx 10rpx;
-      border-radius: $radius-sm;
-      margin-right: 12rpx;
-      font-weight: bold;
+    .clinic-room-tag {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+
+      .pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #0D7A6F;
+      }
+      .room-title {
+        font-size: 13px;
+        font-weight: 700;
+        color: #0F172A;
+      }
     }
 
-    .tips-title {
-      font-size: 26rpx;
+    .pass-status-pill {
+      font-size: 11px;
       font-weight: 600;
-      color: $text-main;
+      padding: 2px 8px;
+      border-radius: 12px;
+
+      &.CALLING { background: #FEF3C7; color: #D97706; }
+      &.WAITING { background: #E6F4F1; color: #0D7A6F; }
+      &.PENDING_PAY { background: #FEF2F2; color: #DC2626; }
     }
   }
 
-  .tips-body {
-    .tip-line {
-      display: flex;
-      font-size: 22rpx;
-      color: $text-secondary;
-      line-height: 1.6;
-      margin-bottom: 8rpx;
+  .pass-body {
+    &.calling-mode {
+      .ticket-hero-line {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        margin-bottom: 10px;
 
-      .dot {
-        margin-right: 8rpx;
-        color: $primary;
+        .big-ticket-num {
+          font-size: 34px;
+          font-weight: 800;
+          color: #0D7A6F;
+          line-height: 1;
+        }
+        .pet-patient-meta {
+          display: flex;
+          flex-direction: column;
+
+          .pet-name {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0F172A;
+          }
+          .doc-duty {
+            font-size: 11px;
+            color: #64748B;
+          }
+        }
       }
-      .text {
-        flex: 1;
+
+      .queue-eta-progress {
+        .eta-text-row {
+          display: flex;
+          justify-content: space-between;
+          font-size: 11px;
+          margin-bottom: 4px;
+
+          .eta-highlight { color: #D97706; font-weight: 600; }
+          .eta-time { color: #64748B; }
+        }
+
+        .progress-bar-track {
+          height: 6px;
+          background: #E2E8F0;
+          border-radius: 3px;
+          overflow: hidden;
+
+          .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #0D7A6F, #2DD4BF);
+            border-radius: 3px;
+          }
+        }
+      }
+    }
+
+    &.payment-mode {
+      .pay-alert-title {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+
+        .pay-text {
+          font-size: 13px;
+          font-weight: 600;
+          color: #92400E;
+        }
+      }
+
+      .pay-amount-action {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+
+        .amount-val {
+          font-size: 26px;
+          font-weight: 800;
+          color: #0D7A6F;
+        }
+
+        .pay-cta-btn {
+          font-size: 13px;
+          font-weight: 600;
+          background: #0D7A6F;
+          color: #ffffff;
+          padding: 6px 14px;
+          border-radius: 20px;
+          border: none;
+        }
+      }
+    }
+  }
+
+  .pass-tear-line {
+    margin-top: 14px;
+    border-bottom: 1px dashed #CBD5E1;
+  }
+
+  .pass-footer-tip {
+    padding-top: 8px;
+    font-size: 10px;
+    color: #94A3B8;
+    text-align: center;
+  }
+}
+
+/* 3. 拟物化多宠「健康护照卡」 */
+.passport-swiper-section {
+  margin-bottom: 16px;
+  max-width: 100%;
+  overflow: hidden;
+
+  .section-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+
+    .add-pet-btn {
+      font-size: 12px;
+      color: #0D7A6F;
+      font-weight: 600;
+    }
+  }
+
+  .passport-scroll-x {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+
+    .passport-cards-row {
+      display: inline-flex;
+      gap: 12px;
+      padding-bottom: 4px;
+
+      .health-passport-card {
+        position: relative;
+        width: min(78vw, 310px);
+        min-width: 256px;
+        border-radius: 18px;
+        padding: 15px 16px;
+        box-sizing: border-box;
+        overflow: hidden;
+        color: #ffffff;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.12);
+
+        &.feline-card {
+          background: linear-gradient(135deg, #C2410C 0%, #EA580C 52%, #F97316 100%);
+        }
+
+        &.canine-card {
+          background: linear-gradient(135deg, #0A645B 0%, #0D9488 52%, #14B8A6 100%);
+        }
+
+        &.exotic-card {
+          background: linear-gradient(135deg, #6D28D9 0%, #7C3AED 55%, #A855F7 100%);
+        }
+
+        .card-paw-watermark {
+          position: absolute;
+          right: -10px;
+          bottom: -15px;
+          font-size: 72px;
+          opacity: 0.15;
+          pointer-events: none;
+        }
+
+        .passport-top-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 12px;
+
+          .avatar-ring {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+          }
+
+          .pet-bio {
+            flex: 1;
+
+            .name-pill-row {
+              display: flex;
+              flex-wrap: wrap;
+              align-items: center;
+              gap: 4px 6px;
+
+              .pet-name {
+                font-size: 16px;
+                font-weight: 800;
+                white-space: nowrap;
+              }
+
+              .gender-pill {
+                font-size: 10px;
+                padding: 1px 6px;
+                border-radius: 10px;
+                background: rgba(255, 255, 255, 0.2);
+                white-space: nowrap;
+              }
+            }
+
+            .breed-text {
+              font-size: 11px;
+              opacity: 0.85;
+            }
+          }
+
+          .weight-badge {
+            display: flex;
+            align-items: baseline;
+            gap: 2px;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 3px 8px;
+            border-radius: 8px;
+
+            .w-val { font-size: 16px; font-weight: 800; }
+            .w-unit { font-size: 10px; }
+          }
+        }
+
+        .passport-capsules-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+
+          .status-capsule {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            padding: 3px 7px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.2);
+            font-size: 10px;
+            white-space: nowrap;
+          }
+        }
+      }
+    }
+  }
+}
+
+/* 4. 金刚区服务宫格 (自适应列数：窄屏2列，常规4列) */
+.core-action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 8px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  padding: 15px 10px;
+  border-radius: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+
+  .action-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+
+    .action-icon-circle {
+      width: 44px;
+      height: 44px;
+      border-radius: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 6px;
+
+      &.teal-bg { background: #E6F4F1; }
+      &.blue-bg { background: #E0F2FE; }
+      &.amber-bg { background: #FEF3C7; }
+      &.green-bg { background: #ECFDF5; }
+
+      .action-icon {
+        font-size: 20px;
+      }
+    }
+
+    .action-title {
+      font-size: clamp(11px, 3vw, 12.5px);
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 2px;
+    }
+
+    .action-sub {
+      font-size: 10px;
+      color: #94A3B8;
+    }
+  }
+}
+
+@media (max-width: 345px) {
+  .core-action-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 5. 近期就诊动态流 */
+.recent-visits-section {
+  .section-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #0F172A;
+    }
+
+    .more-link {
+      font-size: 12px;
+      color: #64748B;
+    }
+  }
+
+  .recent-visit-card {
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+
+    .card-head-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+
+      .date-chip {
+        font-size: 11px;
+        color: #64748B;
+      }
+
+      .status-chip {
+        font-size: 10px;
+        color: #059669;
+        background: #ECFDF5;
+        padding: 1px 6px;
+        border-radius: 4px;
+      }
+    }
+
+    .visit-summary-text {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 6px;
+
+      .diag-bold {
+        font-size: 14px;
+        font-weight: 700;
+        color: #0F172A;
+      }
+      .doc-sign {
+        font-size: 11px;
+        color: #64748B;
+      }
+    }
+
+    .presc-summary-tags {
+      display: flex;
+      gap: 6px;
+
+      .mini-tag {
+        font-size: 10px;
+        background: #F1F5F9;
+        color: #475569;
+        padding: 2px 6px;
+        border-radius: 4px;
       }
     }
   }

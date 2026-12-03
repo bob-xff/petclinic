@@ -533,21 +533,24 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 20px;
-  background-color: #ffffff;
-  padding: 18px 24px;
-  border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  gap: 14px 20px;
+  margin-bottom: 18px;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.96) 0%, rgba(234, 247, 244, 0.88) 100%);
+  padding: clamp(14px, 1.8vw, 22px) clamp(16px, 2vw, 24px);
+  border-radius: var(--mp-radius-card, 14px);
+  border: 1px solid rgba(13, 122, 111, 0.14);
+  box-shadow: var(--mp-aura-shadow-sm);
 
   .user-greeting {
-    min-width: 260px;
+    min-width: 0;
+    flex: 1 1 260px;
 
     h2 {
       margin: 0 0 6px 0;
-      font-size: 20px;
+      font-size: clamp(17px, 1.5vw, 21px);
+      font-weight: 800;
       color: #0f172a;
-      white-space: nowrap;
+      word-break: break-word;
     }
     .greeting-subtitle {
       margin: 0;
@@ -559,16 +562,18 @@ onMounted(() => {
   .quick-nav-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
   }
 }
 
 .stats-row {
-  margin-bottom: 20px;
+  margin-bottom: 18px;
+  row-gap: 12px;
 
   .stat-card {
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
+    border-radius: var(--mp-radius-card, 14px);
+    border: 1px solid var(--mp-aura-border, rgba(15, 23, 42, 0.08));
+    background: var(--mp-aura-surface, #FFFFFF);
 
     .stat-content {
       display: flex;
@@ -579,6 +584,7 @@ onMounted(() => {
       .stat-text {
         display: flex;
         flex-direction: column;
+        min-width: 0;
 
         .label {
           font-size: 13px;
@@ -587,21 +593,23 @@ onMounted(() => {
         }
 
         .number {
-          font-size: 28px;
-          font-weight: 700;
+          font-size: clamp(22px, 2vw, 28px);
+          font-weight: 800;
           color: #0f172a;
           line-height: 1.2;
+          font-variant-numeric: tabular-nums;
         }
       }
 
       .stat-icon-wrapper {
-        width: 48px;
-        height: 48px;
+        width: 44px;
+        height: 44px;
         border-radius: 12px;
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 24px;
+        font-size: 22px;
+        flex-shrink: 0;
       }
     }
 
@@ -610,6 +618,7 @@ onMounted(() => {
       color: #94a3b8;
       display: flex;
       justify-content: space-between;
+      gap: 8px;
       border-top: 1px solid #f1f5f9;
       padding-top: 8px;
 
@@ -637,6 +646,16 @@ onMounted(() => {
     &.missed .stat-icon-wrapper {
       background-color: #fee2e2;
       color: #ef4444;
+    }
+  }
+}
+
+@media (max-width: 768px) {
+  .welcome-bar .quick-nav-actions {
+    width: 100%;
+    .el-button {
+      flex: 1 1 calc(50% - 8px);
+      margin-left: 0 !important;
     }
   }
 }

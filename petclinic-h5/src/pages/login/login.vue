@@ -5,7 +5,7 @@
       <view class="logo-box">
         <text class="logo-icon">🐾</text>
       </view>
-      <text class="brand-title">小萌兽宠物医院</text>
+      <text class="brand-title">小萌宠门诊</text>
       <text class="brand-slogan">全流程数字化门诊 · 守护毛孩子的健康</text>
     </view>
 

@@ -14,14 +14,22 @@ target/
 *.tar.gz
 *.rar
 
+# Environment Secrets & Local Overrides
+.env
+.env.local
+.env.*.local
+
 # Node / Frontend Artifacts & Dependencies
 **/node_modules/
 node_modules/
 **/dist/
 dist/
 dist-ssr/
+**/unpackage/
+unpackage/
 *.local
 .vite/
+*.timestamp-*.mjs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
@@ -29,6 +37,8 @@ pnpm-debug.log*
 .pnpm-debug.log*
 
 # Database & Runtime Data
+**/data/
+data/
 **/data/*.db
 **/data/*.mv.db*
 **/data/*.lock.db*

@@ -24,7 +24,11 @@ gitGraph
    checkout main
    merge dev tag: "v1.0.0" id: "release: v1.0.0 稳定可用版本"
    checkout dev
-   commit id: "feat(v1.1): 全案落地 小萌宠门诊(MediPaw) 企业级医疗SaaS多端全案升级"
+   commit id: "feat(v1.1): MediPaw 多端UI与工作台重构"
+   commit id: "security(v1.1): 认证加固、Hybrid JWT 吊销与 SQL 层 @DataScope 数据隔离"
+   commit id: "ui(v1.1): 流体响应式 Aura 布局框架多端同步升级"
+   checkout main
+   merge dev tag: "v1.1" id: "release: v1.1 正式版本交付"
 ```
 
 ### 1.1 分支职责与准入规则
@@ -42,39 +46,23 @@ gitGraph
 
 ## 📝 二、 版本更新历程 (Changelog)
 
-### [v1.1.0] - 2026-11-23 (小萌宠门诊 · MediPaw 企业级多端全案 UI 与前端架构规范全新升级)
+### [v1.1] - 2026-12-03 (流体响应式全端重塑 · 企业级认证吊销与 SQL 数据权限下沉)
 
-依据最新发布的《宠物门诊全流程平台（petclinic）· 企业级多端全案 UI 与前端架构设计规范（v2.0）》，全案彻底重构：
+在 v1.0 稳定闭环的基础上，v1.1 版本完成了从界面视觉、跨屏布局到认证授权纵深防御的全面企业级升级：
 
-* **全局品牌视觉与设计系统 (Design Tokens & Theme)**：
-  * **定名与标志**：品牌定名**「小萌宠门诊 · MediPaw Clinic」**；封装标准矢量 `<BrandLogo />`（医疗十字 + 3趾肉垫 + 暖琥珀微光，支持 light/dark/icon 变体）。
-  * **色彩矩阵**：全面覆写 Element Plus 主色为临床鼠尾草绿（`#0D7A6F`）、暖琥珀（`#D97706`/`#F59E0B`）、临床珊瑚红（`#DC2626`）、画布底色极浅暖灰（`#F6F7F5`）与等宽数字 `.num-tabular`。
-  * **5 大宠物医疗语义组件**：
-    1. `<PetIdentityChip />`：犬猫异宠专属头像底托、性别绝育合体标、人类折算岁数 Hover 换算。
-    2. `<FasStressBadge />`：Fear, Anxiety, Stress 国际三级防应激警戒徽章（`LOW ● 亲人温顺`、`MEDIUM ▲ 胆小易应激`、`HIGH ⚠️ 具攻击性需戴防咬圈`）。
-    3. `<WeightDeltaPill />`：$\Delta W = \frac{W_{\text{curr}} - W_{\text{last}}}{W_{\text{last}}} \times 100\%$ 体重波动监测与短期骤降红标预警。
-    4. `<PetBodyMap />`：轻量化犬/猫体表互动 SVG 触诊图，8 大解剖热区点击即插入体检描述文本域。
-    5. `<VisitStatusPill />`：统一业务状态机徽章，带脉冲微动效。
-  * **框架升级**：左侧收窄图标轨 + 底部 Linear/Notion 风格 Workspace 角色切换器卡片；顶部全局 `Ctrl+K` 指挥盘。
-* **Phase 2 · 门诊接诊工作台彻底重构 (Consultation.vue)**：
-  * **彻底废除原有 760px 遮挡式开单抽屉**！让医生在单一视口内零遮挡完成全流程。
-  * **顶部 60px 吸顶患者生命体征红线横幅**：左区 `<PetIdentityChip />` + `<FasStressBadge />` + 永不折叠的红色过敏史警示条；中区必填内联称重框 + `<WeightDeltaPill />`（体重输入联动用药剂量核算）；右区叫号主控台与病历提交。
-  * **左栏 260px 可折叠队列与时间线**：Segmented 切换本诊室队列与历史病史；内嵌 110px ECharts 迷你成长体重曲线与带用药标签的垂直时间线，支持“一键引用历史主诉”。
-  * **中栏结构化 SOAP 画布**：病历提交后只读归档冻结 + `+ 病历追加记录 (Addendum)` 审计日志；按物种（犬/猫）动态匹配高频典型症状 Chips；精密体征内联（T/P/R/黏膜/BCS）+ `<PetBodyMap />` 左右分屏；临床诊断联想与建议复诊周期（3天/7天/14天）。
-  * **右栏 420px 常驻式智能开单与费用面板**：顶置「一键病种组套」（猫口炎基础方、犬急性肠胃炎、全身体检八项）；Tab 1 处方明细以紧凑临床处方卡呈现，内置 $D_{\text{rec}} = W_{\text{pet}} \times d_{\text{unit}}$ 体重-剂量实时校验引擎（超量 40% 红色警示）；Tab 2 8 大常见化验项目勾选；Tab 3 疫苗免疫登记与下次接种日期/7天前提醒自动推算；底部吸底先诊后付费用条。
-* **Phase 3 · 前台分诊调度与收费结账升级 (CheckIn.vue & Billing.vue & AdminDashboard.vue)**：
-  * **`/checkin`**：空管塔台式零弹窗扫码/检索条，内联平滑展开核销卡；15 分钟迟到判定引擎（准时到店优先 / 顺延 / 降级普通队列）；多宠家庭协同签到检测；3 诊室看板展示性格预警、候诊时长与跨诊室改派；列底专属「已过号复活槽」支持一键重新激活。
-  * **`/billing`**：强状态锁可视化（未支付提示 `需完成支付后解锁药房发药`，支付后解锁发药与退费，已执行检验锁死不可退）。
-  * **`/admin/dashboard`**：4 张 KPI 卡片内嵌 SVG Sparkline；近 30 日门诊量柱状与营收折线双轴 ECharts 组合图；犬/猫/异宠营收占比与科室占比环形切换；未来 30 天疫苗到期潜客召回池与一键批量推送；3 诊室效能与医生 5 星满意度监控表。
-* **Phase 4 · 公共候诊大厅电视大屏全新升级 (ScreenView.vue)**：
-  * 深松石夜色径向渐变底色（`#0B1E24`），1920x1080 全屏自适应零滚动条。
-  * 3 诊室深青玻璃拟态卡片；呼叫中触发暖琥珀脉冲光晕与声波微动效。
-  * 严格隐私脱敏：80px 琥珀票号 + 物种剪影图标 + 46px 脱敏昵称（如 `豆*`），严禁泄露宠主全名、电话或病情。
-  * 底部双功能信息带：左侧深红微光过号召回警示卡，右侧宠物防应激与就医温馨提示平滑跑马灯。
-* **Phase 5 · 宠主端移动 H5 全面升级 (petclinic-h5)**：
-  * 全局燕麦奶白底色（`#FAF8F5`），彻底杜绝白屏现象，适配移动端与 F12 模拟器。
-  * **首页**：精简品牌栏；智能就医动态岛（航空登机牌实体撕裂虚线与半圆缺口，随预约/候诊/呼叫/待缴费/已支付自动变形）；拟物化多宠「健康护照卡」（横向堆叠滑动，犬青猫杏异宠紫，展示年龄折算与 3 枚健康胶囊）；4 列金刚区与近期就诊流。
-  * **预约挂号**：重构为「2 步单页极速流」，顶部多宠头像切换落实一人一号一宠；科室胶囊 + 医生选卡；未来 7 天横向日期带标注医生推荐复诊；30 分钟时段号源矩阵爪印余号可视化（`🐾🐾 余2`、`🐾 仅剩1`、`已约满`）；底部吸底一键确认预约。
+* **1. 流体响应式多端 UI 与布局架构升级（MediPaw Aura 设计系统）**：
+  * **PC 管理与医护工作台（`petclinic-admin`）**：重构悬浮岛屿式深海青瓷侧栏 + 毛玻璃粘性顶栏 + `clamp()` 流体令牌体系（[responsive.scss](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-admin/src/styles/responsive.scss)），移除锁死视口的 `100vh + overflow: hidden`，实现 `>=1240px` 宽屏、`960px~1239px` 高倍缩放/小屏本自动收折、`<960px` 抽屉式导航抽屉无缝适配；`AdminDashboard` 接入 `ResizeObserver` 自适应重绘图表，`Consultation` / `CheckIn` / `Billing` / `Login` 全量支持高倍放大与多分辨率安全排版。
+  * **公共候诊大屏（`ScreenView.vue`）**：升级 `clamp()` 流体大字号与多屏栅格重排，为底部温馨关怀跑马灯增加 `.marquee-viewport` 防重叠裁切，支持 720P~4K TV 与平板展示。
+  * **移动端 H5 宠主端（`petclinic-h5`）**：在 `pages.json` 配置 `rpxCalcMaxDeviceWidth: 500`，并在 `App.vue` 构筑桌面/平板自适应居中移动视口容器；重排首页登机牌/健康护照/金刚区宫格与预约流底部悬浮确认条（对齐 `--window-bottom` 防 TabBar 遮挡），兼容 `320px` 超窄手机至桌面浏览器预览。
+* **2. 认证与授权体系企业级加固**：
+  * **清除后门与方法级 RBAC**：彻底移除旧测试万能密码逻辑，统一使用 BCrypt 密文核验；强制自注册固定为 `OWNER`；控制器全量挂载 `@PreAuthorize` 与 `SecurityUtils` 权限校验，所有实体详情接口路径正则限定 `{id:\d+}`。
+  * **混合式 JWT 状态吊销机制（[HybridTokenRevocationService.java](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-server/src/main/java/com/petclinic/security/HybridTokenRevocationService.java)）**：为 JWT 引入 `jti`（UUID）与单调递增毫秒签发时间戳 `iatMs`；支持单令牌注销（`POST /api/v1/auth/logout`）、全端失效（`POST /api/v1/auth/logout-all`）、改密吊销旧令牌（`PUT /api/v1/auth/password`）与管理员强制踢出（`POST /api/v1/auth/users/{userId}/revoke`），默认本地 TTL 黑名单零依赖启动，支持通过 `REDIS_REVOCATION_ENABLED=true` 一键开启 Redis 分布式同步。
+  * **SQL 层数据权限下沉（[ClinicDataPermissionHandler.java](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-server/src/main/java/com/petclinic/security/datascope/ClinicDataPermissionHandler.java)）**：基于 Spring AOP `@DataScope` 与 MyBatis-Plus `DataPermissionInterceptor` 在 SQL 执行层自动注入 `OWNER` 全域行级数据隔离条件及 `DOCTOR` 接诊隔离条件（从 JWT 声明直取 `ownerId`/`doctorId` 避免二次查库递归），并为公共候诊大屏与公开评价标注 `@DataScope(ignore = true)` 豁免。
+* **3. 工程质量治理与全链路自动化门禁**：
+  * 修复预约并发/幂等与 N+1 批量查询性能问题，完成 `petclinic-h5` 冗余目录清理。
+  * 新增后端安全与业务工作流集成测试（`ClinicSecurityAndWorkflowTest` + `DbInitTest`）以及 Chrome CDP 真机多端 E2E 测试套件（`scripts/test_real_e2e.js`）。
+* **4. 小萌宠门诊业务特色与专业组件**：
+  * **色彩与品牌**：定名**「小萌宠门诊 · MediPaw Clinic」**，内置矢量 `<BrandLogo />`、`<PetIdentityChip />`、`<FasStressBadge />`、`<WeightDeltaPill />`、`<PetBodyMap />` 与 `<VisitStatusPill />`；完善零抽屉 SOAP 接诊工作台、空管塔台式签到核销、先诊后付状态锁与 H5 登机牌/健康护照交互。
 
 ### [v1.0.0] - 2026-11-20 (首个正式稳定可用版本)
 
@@ -135,7 +123,7 @@ gitGraph
 
 ## 🧪 五、 统一测试账号清单
 
-所有初始演示账号统一密码均为：**`password123`** (或 `123456`)
+所有初始演示账号统一密码均为：**`123456`**（已通过 BCrypt 加密存储并移除旧演示免校验后门）
 
 | 端 | 登录账号 | 用户姓名 | 角色代码 | 职责定位 |
 |---|---|---|---|---|
@@ -148,9 +136,9 @@ gitGraph
 
 ## 🚀 六、 快速启动与本地访问
 
-### 6.1 一键启动全套环境
+### 6.1 环境配置与一键启动
 
-双击项目根目录下的批处理脚本即可一键拉起后端 API 与双端前端：
+首次切换至 MySQL 生产环境或开启跨节点 Redis 令牌吊销同步前，可参考根目录 `.env.example` 配置环境变量（`SPRING_PROFILES_ACTIVE`、`JWT_SECRET`、`REDIS_REVOCATION_ENABLED`、`CORS_ALLOWED_ORIGINS`）；默认 `local` 模式自带嵌入式 H2，**零外部依赖一键启动**：
 
 ```cmd
 bin\start-all.bat

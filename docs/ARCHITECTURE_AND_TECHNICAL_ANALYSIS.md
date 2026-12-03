@@ -1,9 +1,9 @@
 # 🐾 小萌宠门诊 (MediPaw Clinic) · 项目整体架构与技术深度分析白皮书
 
 > **版本**：v1.1 Enterprise Stable Edition  
-> **更新时间**：2026-11-23  
+> **更新时间**：2026-12-03  
 > **代码仓库**：[https://github.com/bob-xff/petclinic.git](https://github.com/bob-xff/petclinic.git)  
-> **基准分支**：`dev`（开发与功能交付分支，严格遵循 Git-Flow 规范）
+> **基准分支**：`main`（稳定发布 Tag：`v1.1`，遵循 `dev -> main` 合并准入规范）
 
 ---
 
@@ -156,39 +156,36 @@ petclinic-server/src/main/java/com/petclinic/
 
 ---
 
-## 5. 前端多端设计体系与工程架构
+## 5. 前端多端设计体系与工程架构（MediPaw Aura 流体系统）
 
-### 5.1 PC 端工作台（Vue 3 + Element Plus）
-- **动态 RBAC 路由鉴权**：在 `router/index.js` 全局导航守卫中，页面跳转校验当前登录角色的 `meta.roles` 权限。若护士/兽医试图通过地址栏手输 URL 跨权访问 `/admin/*`，系统立即阻断并优雅重定向至其对应的首页。
-- **临床专业工作台布局**：
-  - **分诊看板 (`/checkin`)**：候诊排队实时动态卡片、快速扫码核销窗口、紧急加号抽屉。
-  - **接诊工作台 (`/consultation`)**：左右两栏布局；左侧患者上下文面板（多宠标签、既往病史时间线、历史过敏原高亮），右侧 SOAP 结构化输入区、犬猫体表病灶标记画布、处方/检查开立器。
-  - **收费结账 (`/billing`)**：先诊后付账单流水、明细穿透展示、快速收款与精准退款。
-  - **运营大盘 (`/admin/dashboard`)**：ECharts 门诊趋势、科室收益占比、医生绩效报表。
+### 5.1 PC 端工作台（Vue 3 + Element Plus + Responsive Shell）
+- **悬浮岛屿式流体布局框架**：采用 `min-height: 100dvh; overflow-x: clip;` 替代旧版固定 `100vh` 锁屏结构，配合 `responsive.scss` 的 `clamp()` 流体令牌实现跨设备平滑适配：
+  - `>= 1240px`：深海青瓷悬浮圆角侧栏 + 毛玻璃粘性顶栏（含 `Ctrl+K` 检索与角色切换胶囊）；
+  - `960px ~ 1239px`（笔记本/高 DPI 缩放）：侧栏自动收折为图标轨，ECharts 看板通过 `ResizeObserver` 自适应重绘；
+  - `< 960px`（平板/窄屏）：侧栏自动退场，转为玻璃滑出抽屉菜单，所有业务分栏（接诊三栏/分诊三诊室/收费左右分栏）平滑折行。
+- **动态 RBAC 路由鉴权**：在 `router/index.js` 全局导航守卫中校验 `meta.roles`，未授权跨端访问立即阻断并重定向。
 
-### 5.2 候诊大屏（1080P 自适应双通道）
-- **免登录公开通路**：候诊大屏作为大厅公开设备，后端放行 `/screen/**` 与 `/api/v1/queue/screen/**`。
-- **WebSocket + 3秒轮询双通道保活机制**：
-  - 优先监听 `ws://localhost:8080/ws/queue` 实时叫号推送；
-  - 若网络波动出现 WebSocket 断开，系统静默启动 3 秒 HTTP 轮询保活；网络恢复后自动切回 WebSocket。
-- **隐私保护严格脱敏**：大屏公开视图对所有宠物名调用 `maskPetName()`，严格屏蔽宠主全名与手机号，仅呈现就诊号（如 `A003`）与诊室号。
+### 5.2 候诊大屏（流体多屏自适应双通道）
+- **免登录公开通路与流体缩放**：使用 `clamp()` 流体字号与响应式网格适配 720P~4K TV 及缩放窗口，底部跑马灯配置独立裁切视口防止标签重叠。
+- **WebSocket + 3秒轮询双通道保活机制**：优先监听 `/ws/queue` 实时推送；断网时静默降级为 3 秒 HTTP 轮询。
+- **隐私保护严格脱敏**：大屏视图对所有宠物名调用 `maskPetName()`，严格屏蔽宠主全名与手机号。
 
-### 5.3 移动端 H5 宠主端（Uni-App）
-- **航空登机牌态**：根据当前进行中的就医状态（已预约、候诊中、正在呼叫、待缴费、已完成）自动无缝变形，清晰呈现前方排队人数与预计就诊耗时。
-- **拟物化多宠「健康护照卡」**：横向堆叠滑动，快速在多只爱宠间切换当前健康本。
-- **2步单页极速挂号流**：科室/医生筛选 $\rightarrow$ 爪印余号时段网格点选 $\rightarrow$ 一键确认。
+### 5.3 移动端 H5 宠主端（Uni-App 跨屏适配架构）
+- **跨屏尺寸锁止与桌面居中壳**：在 `pages.json` 配置 `rpxCalcMaxDeviceWidth: 500`，防止桌面/平板下 `rpx` 等比爆炸；在 `App.vue` 为 `>= 540px` 浏览器自动启用居中 `500px` 移动视图外壳（同步约束顶栏、TabBar、底部确认条与弹窗）。
+- **核心场景体验**：动态航空登机牌随就诊状态变形、多宠滑动健康护照卡、单页极速预约流（底部确认条精准锚定 `--window-bottom` 上方防遮挡）。
 
 ---
 
 ## 6. 接口传输与数据安全纵深防御
 
-1. **凭据安全**：密码存储使用 **BCrypt** 强哈希算法（工作因子 10，自动随机盐），系统在登录响应及用户信息接口中过滤 `password` 字段。
-2. **传输无状态认证**：基于 **JWT (HMAC-SHA512)** 签名机制，每个 Token 包含 `userId`、`username` 与 `role` 声明，有效生命周期 24 小时。
-3. **数据隔离机制**：
-   - 宠主端：强制带入 `ownerId`，仅能获取名下登记宠物、自己的病历流水与消费账单。
-   - 医生端：门诊工作台仅展示本诊室呼叫队列与经手病历。
-   - 管理端：具备全量数据穿透与排班编排权限。
-4. **防 SQL 注入**：全面采用 MyBatis-Plus LambdaQueryWrapper 预编译参数绑定，严禁动态 SQL 字符拼接。
+1. **凭据安全与账户生命周期**：密码采用 **BCrypt** 强哈希加密存储；自注册强制锁定 `OWNER` 角色，登录/注册响应脱敏剔除密码字段。
+2. **混合式无状态 JWT 认证与状态吊销**：
+   - 基于 **JWT (HMAC-SHA512)** 签发令牌，内嵌 `jti`（UUID）、单调毫秒时间戳 `iatMs`、`userId`、`role` 与业务身份 `ownerId` / `doctorId`。
+   - `HybridTokenRevocationService` + `JwtAuthenticationFilter` 实现微秒级本地 TTL 黑名单拦截与可选 Redis 跨节点同步（`REDIS_REVOCATION_ENABLED=true`）：支持 `/auth/logout`（单令牌吊销）、`/auth/logout-all`（全端失效）、`/auth/password`（改密吊销旧令牌）与 `/auth/users/{userId}/revoke`（管理员强制踢线）。
+3. **方法级 RBAC + SQL 层数据权限下沉**：
+   - 控制器层全面挂载 `@PreAuthorize` 角色校验；
+   - 持久层通过 Spring AOP `@DataScope` + MyBatis-Plus `DataPermissionInterceptor`（`ClinicDataPermissionHandler`）直接从 JWT 声明提取 `ownerId`/`doctorId` 在 SQL 执行前自动拼接行级隔离条件（涵盖宠主宠物/预约/就诊/账单/病历/处方/检验/疫苗/消息及医生接诊列表），公共脱敏大屏与公开评价通过 `@DataScope(ignore = true)` 显式放行。
+4. **防 SQL 注入与路径劫持**：采用 MyBatis-Plus Lambda 预编译参数绑定，所有详情路径均限定 `{id:\d+}` 正则。
 
 ---
 
@@ -238,7 +235,7 @@ petclinic-server/src/main/java/com/petclinic/
 - **公共候诊大屏**：`http://localhost:3000/screen`
 - **移动端 H5 (Uni-App Vite)**：`http://localhost:5173`
 
-### 8.2 默认测试账号一览（统一密码：`password123`）
+### 8.2 默认测试账号一览（统一密码：`123456`）
 | 角色 | 登录账号 | 说明 |
 | :--- | :--- | :--- |
 | **门诊兽医师** | `doc_internal` | 内科主治兽医，接诊与开立处方/检查 |

@@ -38,6 +38,16 @@ public class VaccineRecordServiceImpl extends ServiceImpl<PetVaccineRecordMapper
         if (record.getInoculationDate() == null) {
             record.setInoculationDate(LocalDate.now());
         }
+        if (record.getVaccineDictId() == null) {
+            record.setVaccineDictId(1L);
+        }
+        if (StrUtil.isBlank(record.getBatchNumber())) {
+            record.setBatchNumber("VAC" + System.currentTimeMillis() % 1000000);
+        }
+        if (record.getDoctorId() == null) {
+            Long docId = com.petclinic.security.SecurityUtils.getCurrentDoctorIdFromToken();
+            record.setDoctorId(docId != null ? docId : 1L);
+        }
 
         // 1. 规则8: 若未手动指定下次接种日，则依据程序模板自动推算
         if (record.getNextDueDate() == null) {

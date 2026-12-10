@@ -198,6 +198,14 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
             throw new BusinessException(ErrorCode.BAD_REQUEST, "该账单已完成全额退款，禁止重复退款");
         }
 
+        // 查询该就诊单下已执行检查与已发药处方（防止支付后才执行/发药导致的 refundable=1 状态滞后）
+        boolean hasExecutedExam = medExamOrderMapper.selectCount(new LambdaQueryWrapper<MedExamOrder>()
+                .eq(MedExamOrder::getVisitId, bill.getVisitId())
+                .in(MedExamOrder::getStatus, StatusConstant.ExamOrder.EXECUTED, StatusConstant.ExamOrder.REPORTED)) > 0;
+        boolean hasDispensedMed = medPrescriptionMapper.selectCount(new LambdaQueryWrapper<MedPrescription>()
+                .eq(MedPrescription::getVisitId, bill.getVisitId())
+                .eq(MedPrescription::getStatus, StatusConstant.Prescription.DISPENSED)) > 0;
+
         // 单项退款校验 (规则7)
         if (request.getBillItemId() != null) {
             FinBillItem item = finBillItemMapper.selectById(request.getBillItemId());
@@ -207,7 +215,9 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
             if (item.getRefunded() != null && item.getRefunded() == 1) {
                 throw new BusinessException(ErrorCode.BAD_REQUEST, "该项目已办理退款，请勿重复操作");
             }
-            if (item.getRefundable() == null || item.getRefundable() != 1) {
+            boolean lockedByExec = StatusConstant.BillItemType.EXAM.equals(item.getItemType()) && hasExecutedExam;
+            boolean lockedByDispense = StatusConstant.BillItemType.MEDICINE.equals(item.getItemType()) && hasDispensedMed;
+            if (item.getRefundable() == null || item.getRefundable() != 1 || lockedByExec || lockedByDispense) {
                 throw new BusinessException(ErrorCode.EXAM_ALREADY_EXECUTED, "该项目已执行或已发药，严格不可退费！");
             }
             item.setRefunded(1);
@@ -232,7 +242,9 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
             throw new BusinessException(ErrorCode.BAD_REQUEST, "账单下已无可退项目");
         }
         for (FinBillItem item : unrefundedItems) {
-            if (item.getRefundable() == null || item.getRefundable() != 1) {
+            boolean lockedByExec = StatusConstant.BillItemType.EXAM.equals(item.getItemType()) && hasExecutedExam;
+            boolean lockedByDispense = StatusConstant.BillItemType.MEDICINE.equals(item.getItemType()) && hasDispensedMed;
+            if (item.getRefundable() == null || item.getRefundable() != 1 || lockedByExec || lockedByDispense) {
                 throw new BusinessException(ErrorCode.EXAM_ALREADY_EXECUTED,
                         "账单中包含已执行检验或已发药品 [" + item.getItemName() + "]，无法办理全额退款！");
             }

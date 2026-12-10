@@ -318,7 +318,7 @@ const selectPatient = async (patient) => {
         recordForm.diagnosis = existing.diagnosis || ''
         recordForm.treatmentPlan = existing.medicalAdvice || ''
         recordForm.followUpDate = existing.revisitDate || ''
-        recordSubmitted.value = existing.status === 1
+        recordSubmitted.value = existing.status === 'submitted' || existing.status === 1
       }
     } catch (e) {
       console.warn('[Consultation] 查询既有病历失败:', e)

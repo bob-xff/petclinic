@@ -11,6 +11,7 @@ import com.petclinic.dto.QueueCallRequest;
 import com.petclinic.dto.QueueScreenVO;
 import com.petclinic.entity.*;
 import com.petclinic.mapper.*;
+import com.petclinic.security.SecurityUtils;
 import com.petclinic.security.datascope.DataScope;
 import com.petclinic.service.QueueService;
 import com.petclinic.websocket.QueueWebSocketHandler;
@@ -19,6 +20,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
@@ -39,16 +41,45 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
     private final ClinicDoctorMapper clinicDoctorMapper;
     private final SysUserMapper sysUserMapper;
     private final PetInfoMapper petInfoMapper;
+    private final PetOwnerMapper petOwnerMapper;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public ClinicQueueTicket callNext(QueueCallRequest request) {
+        String roomNo = StrUtil.blankToDefault(request.getRoomNo(), request.getRoomNumber());
+        Long targetDeptId = request.getDeptId();
+        if (targetDeptId == null && StrUtil.isNotBlank(roomNo)) {
+            ClinicDept dept = clinicDeptMapper.selectOne(new LambdaQueryWrapper<ClinicDept>()
+                    .eq(ClinicDept::getRoomNo, roomNo)
+                    .last("LIMIT 1"));
+            if (dept != null) {
+                targetDeptId = dept.getId();
+            }
+        }
+        if (targetDeptId == null) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "科室或诊室编号不能为空");
+        }
+
+        Long targetDoctorId = request.getDoctorId();
+        if (targetDoctorId == null) {
+            targetDoctorId = SecurityUtils.getCurrentDoctorIdFromToken();
+        }
+        if (targetDoctorId == null) {
+            ClinicDoctor deptDoc = clinicDoctorMapper.selectOne(new LambdaQueryWrapper<ClinicDoctor>()
+                    .eq(ClinicDoctor::getDeptId, targetDeptId)
+                    .eq(ClinicDoctor::getStatus, 1)
+                    .last("LIMIT 1"));
+            if (deptDoc != null) {
+                targetDoctorId = deptDoc.getId();
+            }
+        }
+
         ClinicQueueTicket claimedTicket = null;
 
         // 通过 CAS 状态条件更新防止并发叫号冲突（最多重试 3 次）
         for (int attempt = 0; attempt < 3; attempt++) {
             ClinicQueueTicket nextTicket = lambdaQuery()
-                    .eq(ClinicQueueTicket::getDeptId, request.getDeptId())
+                    .eq(ClinicQueueTicket::getDeptId, targetDeptId)
                     .eq(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.WAITING)
                     .orderByAsc(ClinicQueueTicket::getId)
                     .last("LIMIT 1")
@@ -56,7 +87,7 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
 
             if (nextTicket == null) {
                 nextTicket = lambdaQuery()
-                        .eq(ClinicQueueTicket::getDeptId, request.getDeptId())
+                        .eq(ClinicQueueTicket::getDeptId, targetDeptId)
                         .eq(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.PASSED)
                         .orderByAsc(ClinicQueueTicket::getId)
                         .last("LIMIT 1")
@@ -64,7 +95,7 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
             }
 
             if (nextTicket == null) {
-                log.info("科室 [{}] 当前无等待候诊患者", request.getDeptId());
+                log.info("科室 [{}] 当前无等待候诊患者", targetDeptId);
                 return null;
             }
 
@@ -96,17 +127,17 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
         if (visit != null) {
             visit.setStatus(StatusConstant.Visit.CONSULTING);
             visit.setStartTime(LocalDateTime.now());
-            if (request.getDoctorId() != null) {
-                visit.setDoctorId(request.getDoctorId());
+            if (targetDoctorId != null) {
+                visit.setDoctorId(targetDoctorId);
             }
             clinicVisitMapper.updateById(visit);
         }
 
-        queueWebSocketHandler.broadcastRoomCall(request.getRoomNo(), claimedTicket);
+        queueWebSocketHandler.broadcastRoomCall(roomNo, claimedTicket);
         queueWebSocketHandler.broadcastScreenUpdate(getScreenData());
 
         log.info("诊室 [{}] 成功呼叫就诊号票: [{}], 累计呼叫: {} 次",
-                request.getRoomNo(), claimedTicket.getTicketNo(), claimedTicket.getCallCount());
+                roomNo, claimedTicket.getTicketNo(), claimedTicket.getCallCount());
         return claimedTicket;
     }
 
@@ -162,6 +193,7 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
     @Override
     @DataScope(ignore = true)
     public QueueScreenVO getScreenData() {
+        boolean staffView = SecurityUtils.isStaff();
         List<ClinicDept> depts = clinicDeptMapper.selectList(new LambdaQueryWrapper<ClinicDept>()
                 .eq(ClinicDept::getStatus, 1)
                 .last("LIMIT 3"));
@@ -169,7 +201,13 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
         List<ClinicQueueTicket> waitingTickets = lambdaQuery()
                 .in(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.WAITING, StatusConstant.QueueTicket.PASSED)
                 .orderByAsc(ClinicQueueTicket::getId)
-                .last("LIMIT 10")
+                .last("LIMIT 20")
+                .list();
+
+        List<ClinicQueueTicket> requeueTickets = lambdaQuery()
+                .in(ClinicQueueTicket::getStatus, StatusConstant.QueueTicket.REQUEUE, StatusConstant.QueueTicket.PASSED)
+                .orderByDesc(ClinicQueueTicket::getUpdateTime)
+                .last("LIMIT 20")
                 .list();
 
         List<Long> deptIds = depts.stream().map(ClinicDept::getId).toList();
@@ -189,6 +227,7 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
         Set<Long> allAppointmentIds = new HashSet<>();
         activeByDept.values().stream().map(ClinicQueueTicket::getAppointmentId).filter(Objects::nonNull).forEach(allAppointmentIds::add);
         waitingTickets.stream().map(ClinicQueueTicket::getAppointmentId).filter(Objects::nonNull).forEach(allAppointmentIds::add);
+        requeueTickets.stream().map(ClinicQueueTicket::getAppointmentId).filter(Objects::nonNull).forEach(allAppointmentIds::add);
 
         Map<Long, ClinicAppointment> appointmentMap = allAppointmentIds.isEmpty() ? Collections.emptyMap() :
                 clinicAppointmentMapper.selectBatchIds(allAppointmentIds).stream()
@@ -198,6 +237,12 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
         Map<Long, PetInfo> petMap = petIds.isEmpty() ? Collections.emptyMap() :
                 petInfoMapper.selectBatchIds(petIds).stream()
                         .collect(Collectors.toMap(PetInfo::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> ownerIds = appointmentMap.values().stream().map(ClinicAppointment::getOwnerId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, PetOwner> ownerMap = (staffView && !ownerIds.isEmpty()) ?
+                petOwnerMapper.selectBatchIds(ownerIds).stream()
+                        .collect(Collectors.toMap(PetOwner::getId, Function.identity(), (a, b) -> a))
+                : Collections.emptyMap();
 
         List<ClinicDoctor> deptDoctors = deptIds.isEmpty() ? Collections.emptyList() :
                 clinicDoctorMapper.selectList(new LambdaQueryWrapper<ClinicDoctor>().in(ClinicDoctor::getDeptId, deptIds));
@@ -213,6 +258,7 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
         Set<Long> docUserIds = new HashSet<>();
         doctorByDept.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).forEach(docUserIds::add);
         doctorById.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).forEach(docUserIds::add);
+        ownerMap.values().stream().map(PetOwner::getUserId).filter(Objects::nonNull).forEach(docUserIds::add);
         Map<Long, SysUser> docUserMap = docUserIds.isEmpty() ? Collections.emptyMap() :
                 sysUserMapper.selectBatchIds(docUserIds).stream()
                         .collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
@@ -223,50 +269,114 @@ public class QueueServiceImpl extends ServiceImpl<ClinicQueueTicketMapper, Clini
         List<QueueScreenVO.RoomCallingVO> roomCallingList = new ArrayList<>();
         for (ClinicDept dept : depts) {
             ClinicQueueTicket callingTicket = activeByDept.get(dept.getId());
+            ClinicDoctor dutyDoc = doctorByDept.get(dept.getId());
+            Long doctorId = dutyDoc != null ? dutyDoc.getId() : null;
+            Long ticketId = null;
             String ticketNo = "--";
             String maskedPetName = "--";
-            String doctorName = resolveDoctorName(doctorByDept.get(dept.getId()), docUserMap);
+            String petSpecies = null;
+            String petName = null;
+            String ownerName = null;
+            Integer callCount = null;
+            String ticketStatus = null;
+            String doctorName = resolveDoctorName(dutyDoc, docUserMap);
 
             if (callingTicket != null) {
+                ticketId = callingTicket.getId();
                 ticketNo = callingTicket.getTicketNo();
+                callCount = callingTicket.getCallCount();
+                ticketStatus = callingTicket.getStatus();
                 ClinicAppointment app = appointmentMap.get(callingTicket.getAppointmentId());
                 if (app != null) {
-                    maskedPetName = maskPetName(petMap.get(app.getPetId()));
+                    PetInfo pet = petMap.get(app.getPetId());
+                    maskedPetName = maskPetName(pet);
+                    petSpecies = pet != null ? pet.getSpecies() : null;
+                    if (staffView && pet != null) {
+                        petName = pet.getName();
+                    }
+                    if (staffView && app.getOwnerId() != null) {
+                        PetOwner owner = ownerMap.get(app.getOwnerId());
+                        if (owner != null && owner.getUserId() != null) {
+                            SysUser ownerUser = docUserMap.get(owner.getUserId());
+                            if (ownerUser != null) ownerName = ownerUser.getRealName();
+                        }
+                    }
                     if (app.getDoctorId() != null && doctorById.containsKey(app.getDoctorId())) {
+                        doctorId = app.getDoctorId();
                         doctorName = resolveDoctorName(doctorById.get(app.getDoctorId()), docUserMap);
                     }
                 }
             }
 
             roomCallingList.add(QueueScreenVO.RoomCallingVO.builder()
+                    .deptId(dept.getId())
+                    .doctorId(doctorId)
+                    .ticketId(ticketId)
                     .deptName(dept.getDeptName())
                     .roomNo(StrUtil.blankToDefault(dept.getRoomNumber(), "101"))
                     .doctorName(doctorName)
                     .ticketNo(ticketNo)
                     .maskedPetName(maskedPetName)
+                    .petSpecies(petSpecies)
+                    .callCount(callCount)
+                    .status(ticketStatus)
+                    .petName(petName)
+                    .ownerName(ownerName)
                     .build());
         }
 
-        List<QueueScreenVO.WaitingTicketVO> waitingList = new ArrayList<>();
-        int seq = 1;
-        for (ClinicQueueTicket t : waitingTickets) {
-            ClinicDept dept = allDeptMap.get(t.getDeptId());
-            String deptName = dept != null ? dept.getDeptName() : "综合门诊";
-            ClinicAppointment app = appointmentMap.get(t.getAppointmentId());
-            String maskedPetName = app != null ? maskPetName(petMap.get(app.getPetId())) : "爱宠**";
-
-            waitingList.add(QueueScreenVO.WaitingTicketVO.builder()
-                    .ticketNo(t.getTicketNo())
-                    .deptName(deptName)
-                    .maskedPetName(maskedPetName)
-                    .sequenceNo(seq++)
-                    .build());
-        }
+        LocalDateTime now = LocalDateTime.now();
+        List<QueueScreenVO.WaitingTicketVO> waitingList = toTicketVOList(waitingTickets, allDeptMap, appointmentMap, petMap, ownerMap, docUserMap, staffView, now);
+        List<QueueScreenVO.WaitingTicketVO> passedList = toTicketVOList(requeueTickets, allDeptMap, appointmentMap, petMap, ownerMap, docUserMap, staffView, now);
 
         return QueueScreenVO.builder()
                 .consultingRooms(roomCallingList)
                 .waitingList(waitingList)
+                .passedList(passedList)
                 .build();
+    }
+
+    private List<QueueScreenVO.WaitingTicketVO> toTicketVOList(
+            List<ClinicQueueTicket> source,
+            Map<Long, ClinicDept> deptMap,
+            Map<Long, ClinicAppointment> appointmentMap,
+            Map<Long, PetInfo> petMap,
+            Map<Long, PetOwner> ownerMap,
+            Map<Long, SysUser> userMap,
+            boolean staffView,
+            LocalDateTime now) {
+        List<QueueScreenVO.WaitingTicketVO> list = new ArrayList<>();
+        int seq = 1;
+        for (ClinicQueueTicket t : source) {
+            ClinicDept dept = deptMap.get(t.getDeptId());
+            String deptName = dept != null ? dept.getDeptName() : "综合门诊";
+            ClinicAppointment app = appointmentMap.get(t.getAppointmentId());
+            PetInfo pet = app != null ? petMap.get(app.getPetId()) : null;
+            String maskedPetName = maskPetName(pet);
+            String ownerName = null;
+            if (staffView && app != null && app.getOwnerId() != null) {
+                PetOwner owner = ownerMap.get(app.getOwnerId());
+                if (owner != null && owner.getUserId() != null && userMap.containsKey(owner.getUserId())) {
+                    ownerName = userMap.get(owner.getUserId()).getRealName();
+                }
+            }
+            int waitMins = t.getCreateTime() != null ? (int) Math.max(0, Duration.between(t.getCreateTime(), now).toMinutes()) : seq * 5;
+            list.add(QueueScreenVO.WaitingTicketVO.builder()
+                    .ticketId(t.getId())
+                    .deptId(t.getDeptId())
+                    .ticketNo(t.getTicketNo())
+                    .maskedPetName(maskedPetName)
+                    .petSpecies(pet != null ? pet.getSpecies() : null)
+                    .deptName(deptName)
+                    .sequenceNo(seq++)
+                    .status(t.getStatus())
+                    .callCount(t.getCallCount())
+                    .waitMinutes(waitMins)
+                    .petName(staffView && pet != null ? pet.getName() : null)
+                    .ownerName(ownerName)
+                    .build());
+        }
+        return list;
     }
 
     private String resolveDoctorName(ClinicDoctor doc, Map<Long, SysUser> userMap) {

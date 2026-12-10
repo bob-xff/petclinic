@@ -1,0 +1,33 @@
+# Production Profile Configuration (Strict Security & External DB Isolation)
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME:petclinic}?useUnicode=true&characterEncoding=utf-8&useSSL=${DB_USE_SSL:true}&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=false
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      minimum-idle: 5
+      maximum-pool-size: 30
+      idle-timeout: 30000
+      pool-name: PetclinicProdHikariCP
+  sql:
+    init:
+      mode: never
+  h2:
+    console:
+      enabled: false
+
+server:
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+
+petclinic:
+  cors:
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGINS}
+
+logging:
+  level:
+    com.petclinic: info
+    org.springframework.web: warn

@@ -255,6 +255,15 @@ public class BillServiceImpl extends ServiceImpl<FinBillMapper, FinBill> impleme
     }
 
     @Override
+    public FinBill getBillDetailById(Long id) {
+        FinBill bill = getById(id);
+        if (bill != null) {
+            enrichBillDetailsBatch(Collections.singletonList(bill));
+        }
+        return bill;
+    }
+
+    @Override
     public IPage<FinBill> getBillPage(int pageNum, int pageSize, String payStatus) {
         return getOwnerBillPage(null, pageNum, pageSize, payStatus);
     }

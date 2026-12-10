@@ -22,6 +22,8 @@ public interface BillService extends IService<FinBill> {
 
     List<FinBillItem> getBillItems(Long billId);
 
+    FinBill getBillDetailById(Long id);
+
     IPage<FinBill> getBillPage(int pageNum, int pageSize, String payStatus);
 
     IPage<FinBill> getOwnerBillPage(Long ownerId, int pageNum, int pageSize, String payStatus);

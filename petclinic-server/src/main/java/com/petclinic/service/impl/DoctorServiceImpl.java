@@ -14,7 +14,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 门诊兽医服务实现
@@ -32,10 +38,7 @@ public class DoctorServiceImpl extends ServiceImpl<ClinicDoctorMapper, ClinicDoc
                 .eq(ClinicDoctor::getDeptId, deptId)
                 .eq(ClinicDoctor::getStatus, 1)
                 .list();
-
-        for (ClinicDoctor doctor : doctors) {
-            populateUserInfo(doctor);
-        }
+        populateUserInfoBatch(doctors);
         return doctors;
     }
 
@@ -49,18 +52,30 @@ public class DoctorServiceImpl extends ServiceImpl<ClinicDoctorMapper, ClinicDoc
         }
         query.orderByDesc(ClinicDoctor::getId);
         IPage<ClinicDoctor> resultPage = page(page, query);
-        for (ClinicDoctor doctor : resultPage.getRecords()) {
-            populateUserInfo(doctor);
-        }
+        populateUserInfoBatch(resultPage.getRecords());
         return resultPage;
     }
 
-    private void populateUserInfo(ClinicDoctor doctor) {
-        if (doctor != null && doctor.getUserId() != null) {
-            SysUser user = sysUserMapper.selectById(doctor.getUserId());
-            if (user != null) {
-                doctor.setDoctorName(user.getRealName());
-                doctor.setAvatar(user.getAvatar());
+    private void populateUserInfoBatch(List<ClinicDoctor> doctors) {
+        if (doctors == null || doctors.isEmpty()) {
+            return;
+        }
+        Set<Long> userIds = doctors.stream()
+                .map(ClinicDoctor::getUserId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (userIds.isEmpty()) {
+            return;
+        }
+        Map<Long, SysUser> userMap = sysUserMapper.selectBatchIds(userIds).stream()
+                .collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
+        for (ClinicDoctor doctor : doctors) {
+            if (doctor != null && doctor.getUserId() != null) {
+                SysUser user = userMap.get(doctor.getUserId());
+                if (user != null) {
+                    doctor.setDoctorName(user.getRealName());
+                    doctor.setAvatar(user.getAvatar());
+                }
             }
         }
     }

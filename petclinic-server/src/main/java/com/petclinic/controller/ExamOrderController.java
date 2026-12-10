@@ -24,8 +24,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * 检验检查申请单与报告回填控制器 (规则7: 已执行不可退)
@@ -69,10 +77,29 @@ public class ExamOrderController {
         return Result.ok("检验检查报告已成功出具", reported);
     }
 
+    private static final Set<String> ALLOWED_EXTS = Set.of("png", "jpg", "jpeg", "webp", "pdf");
+
     @PostMapping("/upload")
     @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
-    public Result<String> uploadExamReportImage() {
-        return Result.ok("上传成功", "/uploads/mock-exam-report.png");
+    public Result<String> uploadExamReportImage(@RequestParam(value = "file", required = false) MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "请上传有效的检验报告文件 (png/jpg/webp/pdf)");
+        }
+        String original = file.getOriginalFilename() != null ? file.getOriginalFilename() : "report.png";
+        int dotIdx = original.lastIndexOf('.');
+        String ext = dotIdx >= 0 ? original.substring(dotIdx + 1).toLowerCase(Locale.ROOT) : "";
+        if (!ALLOWED_EXTS.contains(ext)) {
+            throw new BusinessException(ErrorCode.BAD_REQUEST, "不支持的文件格式，仅允许 png/jpg/jpeg/webp/pdf");
+        }
+        try {
+            Path dir = Paths.get("uploads", "exam-reports");
+            Files.createDirectories(dir);
+            String filename = UUID.randomUUID().toString().replace("-", "") + "." + ext;
+            file.transferTo(dir.resolve(filename));
+            return Result.ok("上传成功", "/uploads/exam-reports/" + filename);
+        } catch (IOException e) {
+            throw new BusinessException(ErrorCode.INTERNAL_SERVER_ERROR, "检验报告文件保存失败: " + e.getMessage());
+        }
     }
 
     @GetMapping("/visit/{visitId:\\d+}")

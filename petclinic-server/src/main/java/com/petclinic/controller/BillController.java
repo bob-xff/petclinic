@@ -83,7 +83,8 @@ public class BillController {
 
     @GetMapping("/visit/{visitId:\\d+}")
     public Result<FinBill> getBillByVisitId(@PathVariable Long visitId) {
-        FinBill bill = billService.lambdaQuery().eq(FinBill::getVisitId, visitId).one();
+        FinBill raw = billService.lambdaQuery().eq(FinBill::getVisitId, visitId).one();
+        FinBill bill = raw != null ? billService.getBillDetailById(raw.getId()) : null;
         if (bill != null) {
             SecurityUtils.assertOwnerOrStaff(bill.getOwnerId(), petOwnerMapper);
         }
@@ -102,7 +103,7 @@ public class BillController {
 
     @GetMapping("/{id:\\d+}")
     public Result<FinBill> getBillById(@PathVariable Long id) {
-        FinBill bill = billService.getById(id);
+        FinBill bill = billService.getBillDetailById(id);
         if (bill != null) {
             SecurityUtils.assertOwnerOrStaff(bill.getOwnerId(), petOwnerMapper);
         }

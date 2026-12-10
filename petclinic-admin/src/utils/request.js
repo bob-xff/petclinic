@@ -90,7 +90,8 @@ service.interceptors.response.use(
       // 若为 Vite 开发代理到后端 8080 的 ECONNREFUSED 错误（后端未启动或断连）
       const isProxyError = typeof responseData === 'string' && (responseData.includes('proxy error') || responseData.includes('ECONNREFUSED'))
       if (isProxyError) {
-        console.warn('[PetClinic Notice] 后端 Spring Boot (8080) 尚未接入，前端自动启用高保真仿真容灾')
+        message = '后端 API 服务 (localhost:8080) 不可达，请确认 Spring Boot 服务已启动'
+        ElMessage.error({ message, duration: 4000 })
         return Promise.reject(error)
       }
 

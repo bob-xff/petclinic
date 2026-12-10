@@ -119,23 +119,39 @@ async function runTestHarness() {
     body: JSON.stringify({ username: 'admin', password: '123456' })
   }).then(r => r.json());
 
-  if (docLogin.code !== 200 || nurseLogin.code !== 200 || adminLogin.code !== 200) {
+  const ownerLogin = await fetch('http://localhost:8080/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: 'owner01', password: '123456' })
+  }).then(r => r.json());
+
+  if (docLogin.code !== 200 || nurseLogin.code !== 200 || adminLogin.code !== 200 || ownerLogin.code !== 200) {
     throw new Error('角色登录失败，请检查数据库初始化与服务状态');
   }
 
   console.log(`✓ 医生登录: ${docLogin.data.realName}`);
   console.log(`✓ 护士登录: ${nurseLogin.data.realName}`);
   console.log(`✓ 院长登录: ${adminLogin.data.realName}`);
+  console.log(`✓ 宠主登录: ${ownerLogin.data.realName}`);
 
   const results = [];
 
-  // 2. 测试 H5 移动端 (Mobile 375x812 视口)
+  // 2. 测试 H5 移动端 (Mobile 375x812 视口 · 使用真实 owner01 JWT 鉴权)
   console.log('\n📱 2. 测试移动端 H5 宠主端...');
   await send('Emulation.setDeviceMetricsOverride', {
     width: 375,
     height: 812,
     deviceScaleFactor: 2,
     mobile: true
+  });
+
+  await send('Page.navigate', { url: 'http://localhost:5173/' });
+  await new Promise(r => setTimeout(r, 1500));
+  await send('Runtime.evaluate', {
+    expression: `
+      localStorage.setItem('petclinic_token', ${JSON.stringify(ownerLogin.data.token)});
+      localStorage.setItem('petclinic_user', ${JSON.stringify(JSON.stringify(ownerLogin.data))});
+    `
   });
 
   logs.length = 0;
@@ -146,7 +162,7 @@ async function runTestHarness() {
   const h5HomeEval = await send('Runtime.evaluate', {
     expression: `({
       title: document.title,
-      textPreview: document.body.innerText.substring(0, 100).replace(/\\n/g, ' '),
+      textPreview: document.body.innerText.substring(0, 120).replace(/\\n/g, ' '),
       hasHeader: Boolean(document.querySelector('.brand-top-header') || document.querySelector('.uni-page-head')),
       hasBoardingPass: Boolean(document.querySelector('.boarding-pass-island')),
       hasTabBar: Boolean(document.querySelector('uni-tabbar'))
@@ -158,8 +174,8 @@ async function runTestHarness() {
   fs.writeFileSync(path.join(ARTIFACT_DIR, 'verify_h5_home.png'), Buffer.from(h5HomeShot.data, 'base64'));
 
   results.push({
-    target: '移动端 H5 首页 (http://localhost:5173/)',
-    status: (logs.length === 0 && h5HomeEval.result?.value?.hasHeader) ? 'PASS' : 'WARN',
+    target: '移动端 H5 首页 (已登录 owner01)',
+    status: (logs.length === 0 && networkErrors.length === 0 && h5HomeEval.result?.value?.hasHeader) ? 'PASS' : 'WARN',
     eval: h5HomeEval.result?.value,
     errors: [...logs, ...networkErrors]
   });
@@ -173,7 +189,7 @@ async function runTestHarness() {
   fs.writeFileSync(path.join(ARTIFACT_DIR, 'verify_h5_appointment.png'), Buffer.from(h5AppointShot.data, 'base64'));
 
   results.push({
-    target: '移动端 H5 预约挂号页',
+    target: '移动端 H5 预约挂号页 (已登录 owner01)',
     status: (logs.length === 0 && networkErrors.length === 0) ? 'PASS' : 'WARN',
     errors: [...logs, ...networkErrors]
   });

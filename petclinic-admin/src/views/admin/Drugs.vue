@@ -150,39 +150,41 @@ import { listDrugs, saveDrug as saveDrugApi, deleteDrug } from '@/api/dict'
 const activeTab = ref('drugs')
 const searchDrugKeyword = ref('')
 
-const drugList = ref([
-  { id: 1, code: 'DRUG001', name: '阿莫西林克拉维酸钾片', tradeName: '速诺', category: '抗生素消炎', specification: '50mg*10片', dosageForm: '片剂', price: 68.0, stock: 45, contraindication: '青霉素过敏动物禁用' },
-  { id: 2, code: 'DRUG002', name: '拜宠清牛肉味体内驱虫片', tradeName: '拜宠清', category: '体内外驱虫', specification: '1片/盒', dosageForm: '咀嚼片', price: 45.0, stock: 120, contraindication: '幼犬未满2周龄禁用' },
-  { id: 3, code: 'DRUG003', name: '福来恩犬用体外驱虫滴剂', tradeName: '福来恩', category: '体内外驱虫', specification: '0.67ml*3支', dosageForm: '滴剂', price: 118.0, stock: 8, contraindication: '禁止口服，滴于舔舐不到的后颈' }
-])
+const drugList = ref([])
+const loadError = ref('')
 
 const loadDrugData = async () => {
+  loadError.value = ''
   try {
     const res = await listDrugs()
-    const records = res?.records || (Array.isArray(res) ? res : null)
-    if (records && records.length > 0) {
-      drugList.value = records.map(d => {
-        let meta = {}
+    const records = res?.records || (Array.isArray(res) ? res : [])
+    drugList.value = records.map(d => {
+      let meta = {}
+      if (d.remark && d.remark.startsWith('{')) {
         try {
-          if (d.remark && d.remark.startsWith('{')) {
-            meta = JSON.parse(d.remark)
-          }
-        } catch (e) {}
-        return {
-          id: d.id,
-          code: d.dictCode || `DRUG_${d.id}`,
-          name: d.dictLabel || d.name,
-          tradeName: d.dictLabel?.match(/\((.*?)\)/)?.[1] || d.dictLabel || '',
-          category: '抗感染/常用药',
-          specification: meta.spec || d.specification || '常规规格',
-          dosageForm: meta.dosageForm || '片剂',
-          price: meta.price || d.price || 50.0,
-          stock: d.stock || 50,
-          contraindication: meta.desc || d.contraindication || '遵兽医医嘱用药'
+          meta = JSON.parse(d.remark)
+        } catch (parseErr) {
+          console.warn('[Drugs] 药品 remark JSON 解析失败:', parseErr)
         }
-      })
-    }
-  } catch (e) {}
+      }
+      return {
+        id: d.id,
+        code: d.dictCode || `DRUG_${d.id}`,
+        name: d.dictLabel || d.name,
+        tradeName: d.dictLabel?.match(/\((.*?)\)/)?.[1] || d.dictLabel || '',
+        category: meta.category || '常用诊疗用药',
+        specification: meta.spec || d.specification || '常规规格',
+        dosageForm: meta.dosageForm || '片剂',
+        price: meta.price ?? d.price ?? 0,
+        stock: d.stock ?? meta.stock ?? 0,
+        contraindication: meta.desc || d.contraindication || '遵兽医医嘱用药'
+      }
+    })
+  } catch (e) {
+    loadError.value = e?.message || '加载药品字典失败'
+    drugList.value = []
+    ElMessage.error(loadError.value)
+  }
 }
 
 onMounted(() => {

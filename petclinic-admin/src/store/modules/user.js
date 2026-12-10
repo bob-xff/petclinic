@@ -7,7 +7,10 @@ export const useUserStore = defineStore('user', {
     try {
       const userStr = localStorage.getItem('petclinic_user')
       parsedUser = userStr ? JSON.parse(userStr) : null
-    } catch (e) {}
+    } catch (e) {
+      console.warn('[UserStore] 本地用户缓存解析失败，已清理:', e)
+      localStorage.removeItem('petclinic_user')
+    }
     const storedRole = localStorage.getItem('petclinic_role') || (parsedUser?.role ? String(parsedUser.role).toLowerCase() : '')
     return {
       token: localStorage.getItem('petclinic_token') || '',

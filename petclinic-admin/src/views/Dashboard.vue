@@ -368,80 +368,24 @@ const roleGreeting = computed(() => {
 })
 
 const stats = reactive({
-  waitingCount: 8,
-  inVisitCount: 3,
-  completedCount: 24,
-  missedCount: 1
+  waitingCount: 0,
+  inVisitCount: 0,
+  completedCount: 0,
+  missedCount: 0
 })
 
 const filterStatus = ref('ALL')
 const searchKeyword = ref('')
 const loadingTable = ref(false)
+const loadError = ref('')
 
 const pagination = reactive({
   pageNum: 1,
   pageSize: 10,
-  total: 4
+  total: 0
 })
 
-const appointmentList = ref([
-  {
-    id: 1,
-    appointCode: 'AP20261117001',
-    petName: '可可',
-    species: '犬',
-    breed: '金毛寻回犬',
-    ownerName: '李建国',
-    ownerPhone: '13800138001',
-    deptName: '1号内科诊室',
-    doctorName: '张医生 (主治)',
-    timeSlot: '09:00~09:30',
-    ticketNumber: 'A001',
-    status: 'IN_VISIT'
-  },
-  {
-    id: 2,
-    appointCode: 'AP20261117002',
-    petName: '咪咪',
-    species: '猫',
-    breed: '英国短毛猫',
-    ownerName: '赵小雅',
-    ownerPhone: '13900139002',
-    deptName: '2号外科诊室',
-    doctorName: '王医生 (主任)',
-    timeSlot: '09:30~10:00',
-    ticketNumber: 'B002',
-    status: 'WAITING'
-  },
-  {
-    id: 3,
-    appointCode: 'AP20261117003',
-    petName: '豆豆',
-    species: '犬',
-    breed: '柯基犬',
-    ownerName: '陈志强',
-    ownerPhone: '13700137003',
-    deptName: '3号疫苗绝育诊室',
-    doctorName: '刘医生 (执业)',
-    timeSlot: '10:00~10:30',
-    ticketNumber: 'C001',
-    status: 'WAITING'
-  },
-  {
-    id: 4,
-    appointCode: 'AP20261117004',
-    petName: '汤圆',
-    species: '猫',
-    breed: '布偶猫',
-    ownerName: '林美美',
-    ownerPhone: '13600136004',
-    deptName: '1号内科诊室',
-    doctorName: '张医生 (主治)',
-    timeSlot: '10:30~11:00',
-    ticketNumber: null,
-    status: 'BOOKED'
-  }
-])
+const appointmentList = ref([])
 
 const getStatusTagType = (status) => {
   switch (status) {
@@ -469,18 +413,21 @@ const getStatusLabel = (status) => {
 
 const fetchAppointmentList = async () => {
   loadingTable.value = true
+  loadError.value = ''
   try {
     const res = await listAppointments({
       pageNum: pagination.pageNum,
       pageSize: pagination.pageSize,
       status: filterStatus.value === 'ALL' ? undefined : filterStatus.value,
       keyword: searchKeyword.value
-    }).catch(() => null)
-
-    if (res && res.records) {
-      appointmentList.value = res.records
-      pagination.total = res.total || res.records.length
-    }
+    })
+    appointmentList.value = res?.records || []
+    pagination.total = res?.total ?? appointmentList.value.length
+  } catch (e) {
+    loadError.value = e?.message || '加载门诊预约列表失败'
+    ElMessage.error(loadError.value)
+    appointmentList.value = []
+    pagination.total = 0
   } finally {
     loadingTable.value = false
   }
@@ -491,14 +438,16 @@ const selectedAppointment = ref({})
 
 const fetchStats = async () => {
   try {
-    const res = await getTodayVisitStats().catch(() => null)
+    const res = await getTodayVisitStats()
     if (res) {
       stats.waitingCount = res.waitingCount ?? 0
       stats.inVisitCount = res.inVisitCount ?? res.consultingCount ?? 0
       stats.completedCount = res.completedCount ?? res.finishedCount ?? 0
       stats.missedCount = res.missedCount ?? 0
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn('[Dashboard] 获取今日统计失败:', e?.message || e)
+  }
 }
 
 const handleCheckIn = async (row) => {

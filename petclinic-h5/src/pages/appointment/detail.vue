@@ -1,5 +1,10 @@
 <template>
   <view class="detail-page safe-bottom">
+    <view v-if="!appointment" class="card" style="padding: 60rpx 32rpx; text-align: center;">
+      <text style="display:block; font-size: 30rpx; font-weight: 600; color: #334155;">{{ loadError || '暂无预约详情记录' }}</text>
+      <button class="btn-primary" style="margin-top: 28rpx;" @tap="reAppoint">去预约挂号</button>
+    </view>
+    <template v-else>
     <!-- 顶部状态横幅 -->
     <view class="status-banner" :class="statusBgClass">
       <view class="status-icon-wrap">
@@ -115,35 +120,61 @@
         </button>
       </block>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { useUserStore } from '../../store/user'
 import * as appointmentApi from '../../api/appointment'
 import * as queueApi from '../../api/queue'
 
+const userStore = useUserStore()
 const appointmentId = ref(null)
+const appointment = ref(null)
+const loadError = ref('')
 
-const appointment = ref({
-  id: 1001,
-  appointNo: '202611170028',
-  deptName: '小动物内科',
-  roomName: '1号内科诊室',
-  doctorName: '李主任',
-  doctorTitle: '全科主治兽医师',
-  fee: '50.00',
-  appointDate: '2026-11-18',
-  timeSlot: '09:30~10:00',
-  petSpecies: 'cat',
-  petName: '奥利奥 (Oreo)',
-  petBreed: '英国短毛猫 (蓝白)',
-  petWeight: '4.35',
-  chiefComplaint: '近两天食欲欠佳，偶有干呕，饮水量略有下降，体温正常。',
-  status: 0,
-  statusText: '待到店就诊'
-})
+const mapStatusCode = (status) => {
+  if (typeof status === 'number') return status
+  const s = String(status || '').toUpperCase()
+  if (s === 'BOOKED') return 0
+  if (s === 'CHECKED_IN' || s === 'WAITING' || s === 'CALLING') return 1
+  if (s === 'IN_VISIT' || s === 'CONSULTING') return 2
+  if (s === 'COMPLETED' || s === 'FINISHED') return 4
+  if (s === 'CANCELLED') return 5
+  if (s === 'MISSED') return 6
+  return 0
+}
+
+const mapStatusText = (code) => {
+  const map = { 0: '待到店就诊', 1: '候诊排队中', 2: '接诊进行中', 4: '诊疗已完成', 5: '已取消', 6: '已爽约' }
+  return map[code] || '待处理'
+}
+
+const normalizeAppointment = (raw) => {
+  if (!raw) return null
+  const code = mapStatusCode(raw.status)
+  return {
+    id: raw.id,
+    appointNo: raw.appointNo || raw.appointCode || `AP${raw.id}`,
+    deptName: raw.deptName || '门诊科室',
+    roomName: raw.roomName || raw.deptName || '门诊诊室',
+    doctorName: raw.doctorName || '主治兽医',
+    doctorTitle: raw.doctorTitle || '执业兽医师',
+    fee: raw.fee || '30.00',
+    appointDate: raw.appointDate || '--',
+    timeSlot: raw.timeSlot || '--',
+    petSpecies: raw.petSpecies || (raw.species === '猫' ? 'cat' : 'dog'),
+    petName: raw.petName || '待诊爱宠',
+    petBreed: raw.petBreed || raw.breed || '',
+    petWeight: raw.petWeight || '--',
+    chiefComplaint: raw.chiefComplaint || raw.remark || '常规预约就诊',
+    status: code,
+    statusText: mapStatusText(code)
+  }
+}
 
 onLoad((options) => {
   if (options && options.id) {
@@ -152,20 +183,27 @@ onLoad((options) => {
 })
 
 onMounted(async () => {
-  if (appointmentId.value) {
-    try {
+  if (!userStore.token) {
+    loadError.value = '请先登录宠主账号查看预约详情'
+    return
+  }
+  try {
+    if (appointmentId.value) {
       const res = await appointmentApi.getAppointmentDetail(appointmentId.value)
-      if (res) {
-        appointment.value = { ...appointment.value, ...res }
-      }
-    } catch (e) {
-      console.warn('获取预约详情失败，使用演示数据:', e)
+      appointment.value = normalizeAppointment(res)
+    } else {
+      const list = await appointmentApi.getMyAppointments({ pageNum: 1, pageSize: 1 })
+      const records = list?.records || (Array.isArray(list) ? list : [])
+      appointment.value = records.length > 0 ? normalizeAppointment(records[0]) : null
     }
+  } catch (e) {
+    loadError.value = e?.message || '获取预约详情失败'
+    uni.showToast({ title: loadError.value, icon: 'none' })
   }
 })
 
 const statusBgClass = computed(() => {
-  switch (appointment.value.status) {
+  switch (appointment.value?.status) {
     case 0: return 'bg-orange'
     case 1: return 'bg-blue'
     case 2: return 'bg-purple'
@@ -177,7 +215,7 @@ const statusBgClass = computed(() => {
 })
 
 const statusIcon = computed(() => {
-  switch (appointment.value.status) {
+  switch (appointment.value?.status) {
     case 0: return '⏳'
     case 1: return '📢'
     case 2: return '🩺'
@@ -189,7 +227,7 @@ const statusIcon = computed(() => {
 })
 
 const statusDesc = computed(() => {
-  switch (appointment.value.status) {
+  switch (appointment.value?.status) {
     case 0: return '请在就诊开始前30分钟内到店完成签到取号'
     case 1: return '已成功取号，当前排队等待兽医师呼叫'
     case 2: return '兽医师接诊中，请进入诊室'
@@ -212,12 +250,16 @@ function handleCancelAppointment() {
       if (res.confirm) {
         try {
           await appointmentApi.cancelAppointment(appointment.value.id, '宠主自主取消')
+          appointment.value.status = 5
+          appointment.value.statusText = '已取消'
+          uni.showToast({ title: '预约已取消', icon: 'success' })
         } catch (e) {
-          // ignore
+          uni.showModal({
+            title: '取消未成功',
+            content: e?.message || '距就诊不足 2 小时或预约状态不支持取消',
+            showCancel: false
+          })
         }
-        appointment.value.status = 5
-        appointment.value.statusText = '已取消'
-        uni.showToast({ title: '预约已取消', icon: 'success' })
       }
     }
   })
@@ -227,22 +269,24 @@ function handleCancelAppointment() {
 async function handleCheckIn() {
   uni.showLoading({ title: '正在办理签到...' })
   try {
-    await queueApi.checkInAppointment(appointment.value.id)
+    const ticket = await queueApi.checkInAppointment(appointment.value.id)
+    appointment.value.status = 1
+    appointment.value.statusText = '候诊排队中'
+    uni.showToast({ title: '签到成功，已进入候诊队列', icon: 'success' })
+    setTimeout(() => {
+      uni.navigateTo({
+        url: ticket?.id ? `/pages/queue/progress?ticketId=${ticket.id}` : '/pages/queue/progress'
+      })
+    }, 900)
   } catch (e) {
-    // ignore
+    uni.showModal({
+      title: '签到未通过',
+      content: e?.message || '当前尚未到达预约可签到时间窗口',
+      showCancel: false
+    })
   } finally {
     uni.hideLoading()
   }
-
-  appointment.value.status = 1
-  appointment.value.statusText = '候诊排队中'
-  uni.showToast({ title: '签到成功，已进入候诊队列', icon: 'success' })
-
-  setTimeout(() => {
-    uni.navigateTo({
-      url: '/pages/queue/progress?ticketId=T201'
-    })
-  }, 1000)
 }
 
 function navToQueue() {

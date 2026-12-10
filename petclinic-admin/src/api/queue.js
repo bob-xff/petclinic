@@ -15,11 +15,14 @@ export function getQueueStatus(deptId = null) {
 }
 
 // 叫号：呼叫下一位患者
-export function callNext(roomNumber, deptId = null) {
+export function callNext(roomOrPayload, deptId = null, doctorId = null) {
+  const data = typeof roomOrPayload === 'object' && roomOrPayload !== null
+    ? roomOrPayload
+    : { roomNo: roomOrPayload, deptId, doctorId }
   return request({
     url: '/queue/call-next',
     method: 'post',
-    data: { roomNumber, deptId }
+    data
   })
 }
 

@@ -16,17 +16,15 @@
       <div class="toolbar-right">
         <el-select v-model="filterDeptId" placeholder="全部科室" style="width: 150px">
           <el-option label="全部科室" :value="null" />
-          <el-option label="101 小动物内科" :value="1" />
-          <el-option label="102 软组织外科" :value="2" />
-          <el-option label="103 免疫保健科" :value="3" />
+          <el-option v-for="dept in deptOptions" :key="dept.id" :label="dept.name" :value="dept.id" />
         </el-select>
 
-        <el-button @click="handleCopyLastWeek">
-          一键复制上周排班
+        <el-button :loading="savingBatch" @click="handleCopyLastWeek">
+          补齐当前周排班
         </el-button>
 
-        <el-button type="primary" :icon="Plus" @click="handleBatchGenerate">
-          + 批量新增排班
+        <el-button type="primary" :icon="Plus" :loading="savingBatch" @click="handleBatchGenerate">
+          + 生成未来7天排班
         </el-button>
       </div>
     </div>
@@ -146,124 +144,230 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import dayjs from 'dayjs'
+import { listDepartments, listDoctors } from '@/api/doctor'
+import { getWeekSchedule, getScheduleSlots, saveScheduleBatch, updateSchedule } from '@/api/schedule'
 
 const weekOffset = ref(0)
 const filterDeptId = ref(null)
+const loadingMatrix = ref(false)
+const savingBatch = ref(false)
+const savingSlots = ref(false)
 const showSlotModal = ref(false)
 const activeShiftConfig = ref(null)
 
-const changeWeekOffset = (delta) => {
-  weekOffset.value += delta
-  ElMessage.info(`已切换至${weekOffset.value === 0 ? '本周' : (weekOffset.value > 0 ? `未来第 ${weekOffset.value} 周` : `前 ${-weekOffset.value} 周`)}排班`)
-}
+const deptOptions = ref([])
+const doctorList = ref([])
+const rawSchedules = ref([])
 
-const currentWeekDisplay = computed(() => {
-  if (weekOffset.value === 0) return '2026-11-16 至 11-22 (本周)'
-  if (weekOffset.value === 1) return '2026-11-23 至 11-29 (下周)'
-  return '2026-11-30 至 12-06'
+const dayNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+// 以当前周周一为基准，或偏移周数
+const weekStart = computed(() => {
+  const today = dayjs()
+  const mondayOffset = today.day() === 0 ? -6 : 1 - today.day()
+  return today.add(mondayOffset, 'day').add(weekOffset.value * 7, 'day')
 })
 
-const weekDays = [
-  { dayName: '周一', dateShort: '11-16' },
-  { dayName: '周二', dateShort: '11-17' },
-  { dayName: '周三', dateShort: '11-18' },
-  { dayName: '周四', dateShort: '11-19' },
-  { dayName: '周五', dateShort: '11-20' },
-  { dayName: '周六', dateShort: '11-21' },
-  { dayName: '周日', dateShort: '11-22' }
-]
+const weekDays = computed(() => {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = weekStart.value.add(i, 'day')
+    return {
+      dayName: dayNames[d.day()],
+      dateShort: d.format('MM-DD'),
+      fullDate: d.format('YYYY-MM-DD')
+    }
+  })
+})
 
-const scheduleRows = ref([
-  {
-    doctorId: 1,
-    doctorName: '赵建华',
-    title: '主治医师',
-    deptId: 1,
-    deptName: '101 内科',
-    shifts: [
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 24, capacity: 36 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 28, capacity: 36 },
-      { type: 'morning', shiftLabel: '上午班', timeText: '08:30-12:00', booked: 14, capacity: 18 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 31, capacity: 36 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 35, capacity: 36 },
-      { type: 'afternoon', shiftLabel: '下午班', timeText: '13:30-17:30', booked: 16, capacity: 18 },
-      null
-    ]
-  },
-  {
-    doctorId: 2,
-    doctorName: '王医生',
-    title: '主任医师',
-    deptId: 2,
-    deptName: '102 外科',
-    shifts: [
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 18, capacity: 36 },
-      null,
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 22, capacity: 36 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 20, capacity: 36 },
-      { type: 'morning', shiftLabel: '上午班', timeText: '08:30-12:00', booked: 12, capacity: 18 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 30, capacity: 36 },
-      { type: 'afternoon', shiftLabel: '下午班', timeText: '13:30-17:30', booked: 15, capacity: 18 }
-    ]
-  },
-  {
-    doctorId: 3,
-    doctorName: '刘医生',
-    title: '执业兽医',
-    deptId: 3,
-    deptName: '103 保健科',
-    shifts: [
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 12, capacity: 36 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 15, capacity: 36 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 18, capacity: 36 },
-      { type: 'morning', shiftLabel: '上午班', timeText: '08:30-12:00', booked: 10, capacity: 18 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 22, capacity: 36 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 32, capacity: 36 },
-      { type: 'full', shiftLabel: '全天班', timeText: '08:30-17:30', booked: 28, capacity: 36 }
-    ]
+const currentWeekDisplay = computed(() => {
+  const startStr = weekStart.value.format('YYYY-MM-DD')
+  const endStr = weekStart.value.add(6, 'day').format('MM-DD')
+  const label = weekOffset.value === 0 ? '(本周)' : (weekOffset.value > 0 ? `(+${weekOffset.value}周)` : `(${weekOffset.value}周)`)
+  return `${startStr} 至 ${endStr} ${label}`
+})
+
+const loadScheduleMatrix = async () => {
+  loadingMatrix.value = true
+  try {
+    const [depts, docsResp, scheds] = await Promise.all([
+      listDepartments().catch(() => []),
+      listDoctors({ pageNum: 1, pageSize: 50 }),
+      getWeekSchedule({ startDate: weekStart.value.format('YYYY-MM-DD') })
+    ])
+    deptOptions.value = (Array.isArray(depts) ? depts : []).map(d => ({
+      id: d.id,
+      name: d.deptName || d.name
+    }))
+    const docRecords = docsResp?.records || (Array.isArray(docsResp) ? docsResp : [])
+    doctorList.value = docRecords.map(d => ({
+      id: d.id,
+      name: d.realName || d.name || `医生#${d.id}`,
+      title: d.title || '执业兽医',
+      deptId: d.deptId,
+      deptName: d.deptName || (deptOptions.value.find(dp => dp.id === d.deptId)?.name || '门诊诊室')
+    }))
+    rawSchedules.value = Array.isArray(scheds) ? scheds : []
+  } catch (e) {
+    ElMessage.error(e?.message || '加载排班矩阵失败')
+    rawSchedules.value = []
+  } finally {
+    loadingMatrix.value = false
   }
-])
+}
+
+onMounted(() => {
+  loadScheduleMatrix()
+})
+
+const changeWeekOffset = (delta) => {
+  weekOffset.value += delta
+  loadScheduleMatrix()
+}
+
+const scheduleRows = computed(() => {
+  return doctorList.value.map(doc => {
+    const shifts = weekDays.value.map(day => {
+      const daySlots = rawSchedules.value.filter(s => s.doctorId === doc.id && s.workDate === day.fullDate)
+      if (!daySlots.length) return null
+      const booked = daySlots.reduce((sum, s) => sum + (s.bookedCount || 0), 0)
+      const capacity = daySlots.reduce((sum, s) => sum + (s.totalCapacity || 0), 0)
+      const sortedTimes = daySlots.map(s => s.timeSlot).filter(Boolean).sort()
+      const firstTime = sortedTimes[0] || '08:30'
+      const lastTime = sortedTimes[sortedTimes.length - 1] || '17:30'
+      const hasMorning = sortedTimes.some(t => t < '12:30')
+      const hasAfternoon = sortedTimes.some(t => t >= '13:00')
+      const type = hasMorning && hasAfternoon ? 'full' : (hasMorning ? 'morning' : 'afternoon')
+      const shiftLabel = type === 'full' ? '全天班' : (type === 'morning' ? '上午班' : '下午班')
+      return {
+        type,
+        shiftLabel,
+        timeText: `${firstTime}~${lastTime}`,
+        booked,
+        capacity,
+        slots: daySlots
+      }
+    })
+    return {
+      doctorId: doc.id,
+      doctorName: doc.name,
+      title: doc.title,
+      deptId: doc.deptId,
+      deptName: doc.deptName,
+      shifts
+    }
+  })
+})
 
 const filteredScheduleRows = computed(() => {
   if (!filterDeptId.value) return scheduleRows.value
   return scheduleRows.value.filter(r => r.deptId === filterDeptId.value)
 })
 
-const handleCopyLastWeek = () => {
-  ElMessage.success('已成功复制上周排班方案至当前周，所有时段号源已初始化！')
-}
-
-const handleBatchGenerate = () => {
-  ElMessage.success('批量排班任务已完成，未来7天共生成 378 个预约切片号源！')
-}
-
-const addShift = (row, day) => {
-  ElMessage.success(`已为 ${row.doctorName} 在 ${day.dayName} 安排全天门诊班`)
-}
-
-const openSlotDialog = (row, day, shift) => {
-  activeShiftConfig.value = {
-    doctorName: row.doctorName,
-    date: '2026-' + day.dateShort,
-    dayName: day.dayName,
-    slots: [
-      { time: '08:30-09:00', booked: 2, capacity: 2, isOpen: true },
-      { time: '09:00-09:30', booked: 2, capacity: 2, isOpen: true },
-      { time: '09:30-10:00', booked: 1, capacity: 2, isOpen: true },
-      { time: '10:00-10:30', booked: 2, capacity: 2, isOpen: true },
-      { time: '10:30-11:00', booked: 0, capacity: 2, isOpen: true },
-      { time: '11:00-11:30', booked: 1, capacity: 2, isOpen: true }
-    ]
+const handleCopyLastWeek = async () => {
+  savingBatch.value = true
+  try {
+    await saveScheduleBatch({
+      startDate: weekStart.value.format('YYYY-MM-DD'),
+      days: 7
+    })
+    ElMessage.success('已按全院模板补齐当前周排班号源！')
+    await loadScheduleMatrix()
+  } catch (e) {
+    ElMessage.error(e?.message || '生成当前周排班失败')
+  } finally {
+    savingBatch.value = false
   }
-  showSlotModal.value = true
 }
 
-const saveSlotConfig = () => {
-  ElMessage.success('号源容量配置已保存，实时更新至线上宠主预约矩阵！')
-  showSlotModal.value = false
+const handleBatchGenerate = async () => {
+  savingBatch.value = true
+  try {
+    await saveScheduleBatch({
+      startDate: dayjs().format('YYYY-MM-DD'),
+      days: 7
+    })
+    ElMessage.success('已生成未来7天门诊排班切片号源！')
+    await loadScheduleMatrix()
+  } catch (e) {
+    ElMessage.error(e?.message || '批量生成排班失败')
+  } finally {
+    savingBatch.value = false
+  }
+}
+
+const addShift = async (row, day) => {
+  try {
+    await saveScheduleBatch({
+      doctorId: row.doctorId,
+      deptId: row.deptId,
+      startDate: day.fullDate,
+      days: 1
+    })
+    ElMessage.success(`已为 ${row.doctorName} 在 ${day.fullDate} (${day.dayName}) 初始化当天时段号源`)
+    await loadScheduleMatrix()
+  } catch (e) {
+    ElMessage.error(e?.message || '新增当天排班失败')
+  }
+}
+
+const openSlotDialog = async (row, day, shift) => {
+  try {
+    const serverSlots = await getScheduleSlots(row.doctorId, day.fullDate).catch(() => shift.slots || [])
+    const list = (Array.isArray(serverSlots) && serverSlots.length ? serverSlots : (shift.slots || [])).map(s => ({
+      id: s.id,
+      doctorId: s.doctorId,
+      workDate: s.workDate || day.fullDate,
+      timeSlot: s.timeSlot,
+      time: s.timeSlot,
+      booked: s.bookedCount || 0,
+      capacity: s.totalCapacity || 2,
+      isOpen: (s.status ?? 1) === 1,
+      version: s.version
+    }))
+    activeShiftConfig.value = {
+      doctorName: row.doctorName,
+      date: day.fullDate,
+      dayName: day.dayName,
+      slots: list
+    }
+    showSlotModal.value = true
+  } catch (e) {
+    ElMessage.error(e?.message || '读取当天号源切片失败')
+  }
+}
+
+const saveSlotConfig = async () => {
+  if (!activeShiftConfig.value?.slots?.length) {
+    showSlotModal.value = false
+    return
+  }
+  savingSlots.value = true
+  try {
+    await Promise.all(
+      activeShiftConfig.value.slots.map(slot =>
+        updateSchedule(slot.id, {
+          doctorId: slot.doctorId,
+          workDate: slot.workDate,
+          timeSlot: slot.timeSlot,
+          totalCapacity: slot.capacity,
+          bookedCount: slot.booked,
+          status: slot.isOpen ? 1 : 0,
+          version: slot.version
+        })
+      )
+    )
+    ElMessage.success('号源容量与开停诊配置已保存至数据库！')
+    showSlotModal.value = false
+    await loadScheduleMatrix()
+  } catch (e) {
+    ElMessage.error(e?.message || '保存号源容量配置失败')
+  } finally {
+    savingSlots.value = false
+  }
 }
 </script>
 

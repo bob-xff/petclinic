@@ -44,6 +44,6 @@ export function listPrescriptions(params) {
 export function dispensePrescription(prescriptionId) {
   return request({
     url: `/prescriptions/${prescriptionId}/dispense`,
-    method: 'post'
+    method: 'put'
   })
 }

@@ -19,7 +19,7 @@
     </view>
 
     <!-- 下针到期预警与倒计时卡片 (规则8: 按上次接种推算，提前7天提醒) -->
-    <view class="countdown-card" :class="{ urgent: nextVaccine.remainingDays <= 7 }">
+    <view v-if="nextVaccine" class="countdown-card" :class="{ urgent: nextVaccine.remainingDays <= 7 }">
       <view class="cd-header">
         <view class="cd-badge">
           <text class="cd-badge-icon">⏳</text>
@@ -34,12 +34,24 @@
         <view class="vaccine-target-name">{{ nextVaccine.name }}</view>
         <view class="cd-meta">
           <text class="meta-item">推荐接种日: {{ nextVaccine.dueDate }}</text>
-          <text class="meta-item">推算逻辑: 上次接种 + {{ nextVaccine.intervalDays }}天间隔</text>
+          <text class="meta-item">推算逻辑: 上次接种日期 + 标准间隔天数</text>
         </view>
       </view>
 
       <button class="btn-primary appoint-btn" @tap="quickAppointVaccine">
         立即预约该针剂
+      </button>
+    </view>
+
+    <view v-else class="countdown-card">
+      <view class="cd-body">
+        <view class="vaccine-target-name">当前暂无待接种免疫倒计时</view>
+        <view class="cd-meta">
+          <text class="meta-item">完成疫苗接种登记后，系统将依据程序模板自动推算下一针提醒日期</text>
+        </view>
+      </view>
+      <button class="btn-primary appoint-btn" @tap="quickAppointVaccine">
+        预约疫苗体检
       </button>
     </view>
 
@@ -140,48 +152,11 @@ import * as vaccineApi from '../../api/vaccine'
 
 const userStore = useUserStore()
 const pets = computed(() => userStore.petList)
-const currentPetId = ref(101)
+const currentPetId = ref(null)
 const activeSegment = ref('records')
 
-const nextVaccine = ref({
-  name: '猫三联核心疫苗 (第三针强化)',
-  dueDate: '2026-11-23',
-  remainingDays: 6,
-  intervalDays: 21
-})
-
-const records = ref([
-  {
-    id: 301,
-    category: 'vaccine',
-    name: '猫三联核心疫苗 (第二针)',
-    brand: '硕腾妙三多 (Felocell 3)',
-    batchNo: 'V20260408A',
-    doctorName: '王医生',
-    inoculateDate: '2026-10-23',
-    nextDueDate: '2026-11-23'
-  },
-  {
-    id: 302,
-    category: 'deworm',
-    name: '体内外一体化驱虫',
-    brand: '硕腾大宠爱 (塞拉菌素)',
-    batchNo: 'DR20260901',
-    doctorName: '王医生',
-    inoculateDate: '2026-10-10',
-    nextDueDate: '2026-11-10'
-  },
-  {
-    id: 303,
-    category: 'vaccine',
-    name: '猫三联核心疫苗 (首针基础)',
-    brand: '硕腾妙三多 (Felocell 3)',
-    batchNo: 'V20260312B',
-    doctorName: '李主任',
-    inoculateDate: '2026-10-02',
-    nextDueDate: '2026-10-23'
-  }
-])
+const nextVaccine = ref(null)
+const records = ref([])
 
 const templateSteps = ref([
   {
@@ -211,20 +186,52 @@ const templateSteps = ref([
 ])
 
 onMounted(async () => {
-  if (userStore.currentPet) {
-    currentPetId.value = userStore.currentPet.id
+  if (userStore.token) {
+    if (userStore.petList.length === 0) {
+      await userStore.fetchPets().catch(() => [])
+    }
+    currentPetId.value = userStore.currentPet?.id || userStore.petList[0]?.id || null
+    await loadVaccineRecords()
   }
-  await loadVaccineRecords()
 })
 
 async function loadVaccineRecords() {
+  if (!userStore.token || !currentPetId.value) {
+    records.value = []
+    nextVaccine.value = null
+    return
+  }
   try {
     const res = await vaccineApi.getVaccineRecords({ petId: currentPetId.value })
-    if (res && Array.isArray(res) && res.length > 0) {
-      records.value = res
-    }
+    const raw = Array.isArray(res) ? res : (res?.records || [])
+    records.value = raw.map(r => ({
+      id: r.id,
+      category: String(r.vaccineType || '').toLowerCase().includes('deworm') ? 'deworm' : 'vaccine',
+      name: r.vaccineName || '疫苗接种',
+      brand: r.manufacturer || r.brand || '正规兽用免疫制剂',
+      batchNo: r.batchNo || '--',
+      doctorName: r.vetName || r.doctorName || '接诊兽医',
+      inoculateDate: r.inoculateDate || '--',
+      nextDueDate: r.nextDueDate || ''
+    }))
+    const upcoming = records.value
+      .filter(r => r.nextDueDate)
+      .map(r => ({
+        ...r,
+        remainingDays: Math.max(0, Math.ceil((new Date(r.nextDueDate).getTime() - Date.now()) / 86400000))
+      }))
+      .sort((a, b) => a.remainingDays - b.remainingDays)
+    nextVaccine.value = upcoming.length > 0
+      ? {
+          name: upcoming[0].name,
+          dueDate: upcoming[0].nextDueDate,
+          remainingDays: upcoming[0].remainingDays
+        }
+      : null
   } catch (e) {
-    console.warn('获取疫苗数据失败，使用保底演示:', e)
+    uni.showToast({ title: e?.message || '获取电子疫苗本失败', icon: 'none' })
+    records.value = []
+    nextVaccine.value = null
   }
 }
 

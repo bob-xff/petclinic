@@ -70,7 +70,7 @@
 
           <view class="form-group">
             <text class="label">宠物名字 *</text>
-            <input v-model="newPet.name" class="input" placeholder="例如：奥利奥 / 豆豆" />
+            <input v-model="newPet.name" class="input" placeholder="例如：奶茶 / 雪球" />
           </view>
 
           <view class="form-group">
@@ -219,31 +219,25 @@ async function handleSavePet() {
   if (!newPet.weight) {
     return uni.showToast({ title: '请输入宠物体重', icon: 'none' })
   }
+  if (!userStore.token) {
+    return uni.navigateTo({ url: '/pages/login/login' })
+  }
 
   saving.value = true
   try {
+    const ownerId = userStore.userInfo?.ownerId || userStore.userInfo?.id
     const payload = {
       ...newPet,
+      ownerId,
       weight: parseFloat(newPet.weight)
     }
 
-    try {
-      await petApi.addPet(payload)
-    } catch (e) {
-      console.warn('新增宠物 API 调用异常，执行本地同步:', e)
-    }
-
-    // 更新本地列表
-    const created = {
-      ...payload,
-      id: Date.now(),
-      age: '6个月',
-      avatar: newPet.species === 'cat' ? '🐱' : '🐶'
-    }
-    userStore.petList.push(created)
-
+    await petApi.addPet(payload)
+    await userStore.fetchPets()
     uni.showToast({ title: '建档成功', icon: 'success' })
     closeModal()
+  } catch (e) {
+    uni.showToast({ title: e?.message || '建档保存失败，请重试', icon: 'none' })
   } finally {
     saving.value = false
   }

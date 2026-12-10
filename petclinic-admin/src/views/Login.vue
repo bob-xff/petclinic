@@ -49,9 +49,9 @@
           <p class="sub-title">请选择工作角色或使用专属账号登录系统</p>
         </div>
 
-        <!-- 快速测试角色快捷填入按钮 -->
-        <div class="quick-roles">
-          <span class="label">快捷填入：</span>
+        <!-- 仅开发环境且显式开启 VITE_DEMO_SHORTCUTS 时展示快捷填入 -->
+        <div v-if="showDemoShortcuts" class="quick-roles">
+          <span class="label">开发测试快捷填入：</span>
           <el-button size="small" type="success" plain @click="fillQuickAccount('nurse')">
             前台/护士
           </el-button>
@@ -139,9 +139,11 @@ const loginFormRef = ref(null)
 const loading = ref(false)
 const rememberMe = ref(true)
 
+const showDemoShortcuts = import.meta.env.DEV && import.meta.env.VITE_DEMO_SHORTCUTS === 'true'
+
 const loginForm = reactive({
-  username: 'admin',
-  password: '123456',
+  username: '',
+  password: '',
   role: 'admin'
 })
 
@@ -151,8 +153,9 @@ const loginRules = {
   role: [{ required: true, message: '请选择登录角色', trigger: 'change' }]
 }
 
-// 快速填入演示账号
+// 仅在开发模式（VITE_DEMO_SHORTCUTS=true）下允许填入内置演示账号
 const fillQuickAccount = (role) => {
+  if (!showDemoShortcuts) return
   loginForm.role = role
   if (role === 'nurse') {
     loginForm.username = 'nurse01'
@@ -164,7 +167,7 @@ const fillQuickAccount = (role) => {
     loginForm.username = 'admin'
     loginForm.password = '123456'
   }
-  ElMessage.info(`已切换为【${role}】测试账号`)
+  ElMessage.info(`已填入测试账号 (${loginForm.username})，点击登录校验真实 JWT`)
 }
 
 const handleLogin = () => {
@@ -177,28 +180,7 @@ const handleLogin = () => {
       const redirect = route.query.redirect || '/dashboard'
       router.push(redirect)
     } catch (err) {
-      if (import.meta.env.VITE_DEMO_MODE === 'true') {
-        console.warn('演示离线模式已开启，进入演示态:', err)
-        const mockUser = {
-          id: loginForm.role === 'doctor' ? 101 : 1,
-          username: loginForm.username,
-          realName: loginForm.role === 'admin' ? '张院长' : (loginForm.role === 'doctor' ? '李医生(主治兽医)' : '王护士(前台)'),
-          role: loginForm.role,
-          doctorId: loginForm.role === 'doctor' ? 1 : null,
-          avatar: ''
-        }
-        const demoToken = 'demo_token_' + Date.now()
-        localStorage.setItem('petclinic_token', demoToken)
-        localStorage.setItem('petclinic_user', JSON.stringify(mockUser))
-        localStorage.setItem('petclinic_role', loginForm.role)
-        userStore.token = demoToken
-        userStore.userInfo = mockUser
-        userStore.role = loginForm.role
-        const redirect = route.query.redirect || '/dashboard'
-        router.push(redirect)
-      } else {
-        console.warn('[Auth] 登录被拒绝:', err?.message || err)
-      }
+      console.warn('[Auth] 登录被拒绝或服务不可达:', err?.message || err)
     } finally {
       loading.value = false
     }

@@ -128,7 +128,10 @@
         <text class="section-tip">单时段上限 2 号 · 严格分流防应激</text>
       </view>
 
-      <view class="slots-3col-grid">
+      <view v-if="timeSlots.length === 0" style="padding: 20rpx 0; text-align: center; color: #94A3B8; font-size: 26rpx;">
+        {{ loadingSlots ? '正在查询实时号源...' : '当前医生该日期暂无可约出诊排班' }}
+      </view>
+      <view v-else class="slots-3col-grid">
         <view
           v-for="slot in timeSlots"
           :key="slot.time"
@@ -183,44 +186,31 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../store/user'
-import { createAppointment } from '../../api/appointment'
+import { getDepartments, getDoctors, getDoctorSchedules, createAppointment } from '../../api/appointment'
 
 const userStore = useUserStore()
 const submitting = ref(false)
+const loadingSlots = ref(false)
 
-// 宠主宠物列表
-const petList = ref([
-  { id: 1, name: '奥利奥', species: '猫', breed: '布偶猫' },
-  { id: 2, name: '皮皮', species: '犬', breed: '柯基犬' }
-])
-const selectedPet = ref(petList.value[0])
+const petList = computed(() => userStore.petList || [])
+const selectedPet = ref(null)
 
-// 科室列表
-const departments = ref([
-  { id: 1, name: '全科内科', icon: '🩺' },
-  { id: 2, name: '骨外科', icon: '🩹' },
-  { id: 3, name: '疫苗保健', icon: '💉' }
-])
-const selectedDept = ref(departments.value[0])
+const departments = ref([])
+const selectedDept = ref(null)
 
-// 医生列表
-const allDoctors = ref([
-  { id: 1, deptId: 1, name: '李明', title: '主治兽医师', specialty: '消化系统疾病 / 幼年猫传染病', rating: 4.9 },
-  { id: 2, deptId: 1, name: '赵建华', title: '副主任兽医', specialty: '老年犬慢性肾衰 / 糖尿病管理', rating: 4.8 },
-  { id: 3, deptId: 2, name: '王芳', title: '副主任医师', specialty: '四肢骨折微创固定 / 髌骨脱位', rating: 4.9 },
-  { id: 4, deptId: 3, name: '陈晨', title: '主治兽医师', specialty: '幼宠初免程序 / 狂犬病抗体检测', rating: 5.0 }
-])
-
+const allDoctors = ref([])
 const currentDeptDoctors = computed(() => {
-  return allDoctors.value.filter(d => d.deptId === selectedDept.value?.id)
+  if (!selectedDept.value) return allDoctors.value
+  return allDoctors.value.filter(d => d.deptId === selectedDept.value.id)
 })
-const selectedDoctor = ref(currentDeptDoctors.value[0])
+const selectedDoctor = ref(null)
 
 const selectDept = (dept) => {
   selectedDept.value = dept
-  selectedDoctor.value = currentDeptDoctors.value[0]
+  selectedDoctor.value = currentDeptDoctors.value[0] || null
 }
 
 // 未来 7 天
@@ -239,7 +229,7 @@ const generate7Days = () => {
       dateShort: `${month}.${day}`,
       dayName: i === 0 ? '今日' : weekNames[d.getDay()],
       hasSlot: true,
-      isRevisitRecommended: i === 3 // 模拟3天后推荐复诊
+      isRevisitRecommended: false
     })
   }
   return days
@@ -247,57 +237,150 @@ const generate7Days = () => {
 const next7Days = ref(generate7Days())
 const selectedDate = ref(next7Days.value[0].date)
 
-// 30分钟时段号源矩阵 (爪印可视化)
-const timeSlots = ref([
-  { time: '08:30-09:00', remaining: 2 },
-  { time: '09:00-09:30', remaining: 1 },
-  { time: '09:30-10:00', remaining: 2 },
-  { time: '10:00-10:30', remaining: 0 },
-  { time: '10:30-11:00', remaining: 1 },
-  { time: '11:00-11:30', remaining: 2 },
-  { time: '13:30-14:00', remaining: 2 },
-  { time: '14:00-14:30', remaining: 1 },
-  { time: '14:30-15:00', remaining: 2 },
-  { time: '15:00-15:30', remaining: 0 },
-  { time: '15:30-16:00', remaining: 2 },
-  { time: '16:00-16:30', remaining: 1 }
-])
-const selectedTimeSlot = ref('09:30-10:00')
+const timeSlots = ref([])
+const selectedSchedule = ref(null)
+const selectedTimeSlot = computed(() => selectedSchedule.value?.time || '')
+
+const loadSlots = async () => {
+  if (!selectedDoctor.value?.id || !selectedDate.value) {
+    timeSlots.value = []
+    selectedSchedule.value = null
+    return
+  }
+  loadingSlots.value = true
+  try {
+    const res = await getDoctorSchedules(selectedDoctor.value.id, { workDate: selectedDate.value })
+    const raw = Array.isArray(res) ? res : (res?.records || [])
+    timeSlots.value = raw.map(s => {
+      const remaining = s.status === 0 ? 0 : Math.max(0, (s.totalCapacity ?? 2) - (s.bookedCount ?? 0))
+      return {
+        scheduleId: s.id,
+        time: s.timeSlot,
+        remaining
+      }
+    })
+    selectedSchedule.value = timeSlots.value.find(s => s.remaining > 0) || null
+  } catch (e) {
+    console.warn('获取医生号源失败:', e)
+    timeSlots.value = []
+    selectedSchedule.value = null
+  } finally {
+    loadingSlots.value = false
+  }
+}
+
+const loadInitData = async () => {
+  try {
+    const [deptsRes, docsRes] = await Promise.all([
+      getDepartments().catch(() => []),
+      getDoctors({ pageNum: 1, pageSize: 50 }).catch(() => [])
+    ])
+    const deptIcons = ['🩺', '🩹', '💉', '🐾']
+    const deptArr = Array.isArray(deptsRes) ? deptsRes : (deptsRes?.records || [])
+    departments.value = deptArr.map((d, idx) => ({
+      id: d.id,
+      name: d.deptName || d.name,
+      icon: deptIcons[idx % deptIcons.length]
+    }))
+    if (!selectedDept.value && departments.value.length > 0) {
+      selectedDept.value = departments.value[0]
+    }
+
+    const docArr = Array.isArray(docsRes) ? docsRes : (docsRes?.records || [])
+    allDoctors.value = docArr.map(d => ({
+      id: d.id,
+      deptId: d.deptId,
+      name: d.realName || d.name,
+      title: d.title || '主治兽医',
+      specialty: d.specialty || '全科门诊诊疗',
+      rating: d.rating || '5.0'
+    }))
+    if (!selectedDoctor.value && currentDeptDoctors.value.length > 0) {
+      selectedDoctor.value = currentDeptDoctors.value[0]
+    }
+
+    if (userStore.token) {
+      await userStore.fetchPets().catch(() => [])
+      if (!selectedPet.value && userStore.petList.length > 0) {
+        selectedPet.value = userStore.petList[0]
+      }
+    }
+    await loadSlots()
+  } catch (e) {
+    uni.showToast({ title: e?.message || '加载门诊排班基础数据失败', icon: 'none' })
+  }
+}
+
+watch([selectedDoctor, selectedDate], () => {
+  loadSlots()
+})
+
+onMounted(() => {
+  loadInitData()
+})
+
+onShow(() => {
+  if (userStore.token && petList.value.length === 0) {
+    userStore.fetchPets().then(() => {
+      if (!selectedPet.value && userStore.petList.length > 0) {
+        selectedPet.value = userStore.petList[0]
+      }
+    }).catch(() => {})
+  }
+})
 
 const selectSlot = (slot) => {
   if (slot.remaining === 0) {
     uni.showToast({ title: '该时段号源已约满，请选其他时段', icon: 'none' })
     return
   }
-  selectedTimeSlot.value = slot.time
+  selectedSchedule.value = slot
 }
 
 const isReadyToBook = computed(() => {
-  return !!selectedPet.value && !!selectedDoctor.value && !!selectedDate.value && !!selectedTimeSlot.value
+  return !!selectedPet.value && !!selectedDoctor.value && !!selectedDate.value && !!selectedSchedule.value?.scheduleId
 })
 
 const handleConfirmBooking = async () => {
-  if (!isReadyToBook.value) return
+  if (!userStore.token) {
+    return uni.navigateTo({ url: '/pages/login/login' })
+  }
+  if (!isReadyToBook.value) {
+    return uni.showToast({ title: '请先选择就诊宠物与可用时段', icon: 'none' })
+  }
   submitting.value = true
   try {
-    try {
-      await createAppointment({
-        petId: selectedPet.value.id,
-        doctorId: selectedDoctor.value.id,
-        deptId: selectedDept.value.id,
-        appointmentDate: selectedDate.value,
-        timeSlot: selectedTimeSlot.value
-      })
-    } catch (e) {}
+    const ownerId = selectedPet.value.ownerId || userStore.userInfo?.ownerId || userStore.userInfo?.id
+    const res = await createAppointment({
+      ownerId,
+      petId: selectedPet.value.id,
+      doctorId: selectedDoctor.value.id,
+      deptId: selectedDept.value.id,
+      scheduleId: selectedSchedule.value.scheduleId,
+      appointDate: selectedDate.value,
+      timeSlot: selectedTimeSlot.value
+    })
 
+    const detailId = res?.id
     uni.showModal({
       title: '✓ 预约挂号成功！',
-      content: `已成功为「${selectedPet.value.name}」预约 ${selectedDate.value} ${selectedTimeSlot.value} ${selectedDoctor.value.name}医生门诊。\n\n本院实行先诊后付，就诊当天提前30分钟凭预约码到店扫码签到即可。`,
+      content: `已成功为「${selectedPet.value.name}」预约 ${selectedDate.value} ${selectedTimeSlot.value} ${selectedDoctor.value.name}门诊。\n\n本院实行先诊后付，就诊当天提前30分钟到店扫码签到即可。`,
       showCancel: false,
       success: () => {
-        uni.switchTab({ url: '/pages/home/home' })
+        if (detailId) {
+          uni.navigateTo({ url: `/pages/appointment/detail?id=${detailId}` })
+        } else {
+          uni.switchTab({ url: '/pages/home/home' })
+        }
       }
     })
+  } catch (e) {
+    uni.showModal({
+      title: '预约未成功',
+      content: e?.message || '号源锁定失败或账号处于爽约限制期，请刷新重试',
+      showCancel: false
+    })
+    await loadSlots()
   } finally {
     submitting.value = false
   }

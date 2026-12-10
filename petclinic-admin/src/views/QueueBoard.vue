@@ -95,7 +95,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useQueueStore } from '@/store/modules/queue'
 import QueuePanel from '@/components/QueuePanel.vue'
 import { Refresh, Monitor } from '@element-plus/icons-vue'
@@ -104,30 +104,15 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 const queueStore = useQueueStore()
 const callingRoomId = ref(null)
 
-const missedTickets = ref([
-  {
-    ticketNumber: 'A004',
-    petName: '汤圆',
-    ownerName: '林美美',
-    deptName: '1号内科诊室',
-    callCount: 2,
-    skipReason: '现场呼叫2次未应答，自动转待重排',
-    updateTime: '10:15:32'
-  },
-  {
-    ticketNumber: 'B003',
-    petName: '黑豹',
-    ownerName: '孙先生',
-    deptName: '2号外科诊室',
-    callCount: 2,
-    skipReason: '宠主临时带离去安抚，已顺延2位后仍未到',
-    updateTime: '10:28:10'
-  }
-])
+const missedTickets = computed(() => queueStore.passedList || [])
 
 const handleManualRefresh = async () => {
   await queueStore.fetchActiveQueueData()
-  ElMessage.success('已同步最新队列数据')
+  if (queueStore.loadError) {
+    ElMessage.error(queueStore.loadError)
+  } else {
+    ElMessage.success('已同步最新队列数据')
+  }
 }
 
 const openScreen = () => {
@@ -138,27 +123,9 @@ const openScreen = () => {
 const handleCallNext = async (room) => {
   callingRoomId.value = room.roomId
   try {
-    await queueStore.callNextTicket(room.roomNumber)
+    await queueStore.callNextTicket(room)
   } catch (e) {
-    // 演示模拟叫号
-    const nextTicket = room.waitingList.shift()
-    if (nextTicket) {
-      room.currentTicket = {
-        ticketNumber: nextTicket.ticketNumber,
-        petName: nextTicket.petName,
-        ownerName: nextTicket.ownerName || '宠主',
-        callCount: 1,
-        status: 1
-      }
-      queueStore.onTicketCalled({
-        ticketNumber: nextTicket.ticketNumber,
-        petName: nextTicket.petName,
-        roomName: room.roomName
-      })
-      ElMessage.success(`正在呼叫 ${nextTicket.ticketNumber}`)
-    } else {
-      ElMessage.info(`${room.roomName} 当前暂无等候患者`)
-    }
+    ElMessage.error(e?.message || `${room.roomName} 呼叫下一位失败`)
   } finally {
     callingRoomId.value = null
   }
@@ -166,10 +133,12 @@ const handleCallNext = async (room) => {
 
 // 重新呼叫
 const handleRecall = async (ticket) => {
-  if (!ticket) return
+  if (!ticket || !ticket.ticketId) {
+    ElMessage.warning('未找到有效的队列票据 ID')
+    return
+  }
   try {
-    await queueStore.recallCurrentTicket(ticket.ticketNumber)
-    ElMessage.success(`正在重呼号票 ${ticket.ticketNumber}`)
+    await queueStore.recallCurrentTicket(ticket.ticketId)
   } catch (e) {
     ElMessage.error(e?.message || `重呼号票 ${ticket.ticketNumber} 失败`)
   }
@@ -177,7 +146,10 @@ const handleRecall = async (ticket) => {
 
 // 顺延过号
 const handleSkip = (ticket) => {
-  if (!ticket) return
+  if (!ticket || !ticket.ticketId) {
+    ElMessage.warning('未找到有效的队列票据 ID')
+    return
+  }
   ElMessageBox.confirm(
     `确定要办理号票 ${ticket.ticketNumber} (${ticket.petName}) 的顺延过号吗？系统将自动后延2位；若累计呼叫>=2次将转入待重排专区。`,
     '过号处理确认',
@@ -188,42 +160,33 @@ const handleSkip = (ticket) => {
     }
   ).then(async () => {
     try {
-      await queueStore.skipCurrentTicket(ticket.ticketNumber)
+      await queueStore.skipCurrentTicket(ticket.ticketId)
     } catch (e) {
-      // 演示本地过号流转
-      missedTickets.value.unshift({
-        ticketNumber: ticket.ticketNumber,
-        petName: ticket.petName,
-        ownerName: ticket.ownerName,
-        deptName: '对应诊室',
-        callCount: (ticket.callCount || 1) + 1,
-        skipReason: '医生发起过号顺延处理',
-        updateTime: new Date().toLocaleTimeString()
-      })
-      // 清空当前诊室并重新呼叫
-      queueStore.rooms.forEach((r) => {
-        if (r.currentTicket?.ticketNumber === ticket.ticketNumber) {
-          r.currentTicket = null
-        }
-      })
-      ElMessage.warning(`号票 ${ticket.ticketNumber} 已顺延/过号`)
+      ElMessage.error(e?.message || '办理顺延过号失败')
     }
   }).catch(() => {})
 }
 
 // 重新排队激活
 const handleRequeueTicket = async (row) => {
+  if (!row || !row.ticketId) {
+    ElMessage.warning('未找到有效的队列票据 ID')
+    return
+  }
   try {
-    await queueStore.requeueTicket(row.ticketNumber)
-    missedTickets.value = missedTickets.value.filter((t) => t.ticketNumber !== row.ticketNumber)
+    await queueStore.requeueTicket(row.ticketId)
   } catch (e) {
-    missedTickets.value = missedTickets.value.filter((t) => t.ticketNumber !== row.ticketNumber)
-    ElMessage.success(`号票 ${row.ticketNumber} 已重新激活排入候诊队列！`)
+    ElMessage.error(e?.message || '重新激活排队失败')
   }
 }
 
-const fetchMissedTickets = () => {
-  ElMessage.info('已刷新待重排列表')
+const fetchMissedTickets = async () => {
+  await queueStore.fetchActiveQueueData()
+  if (queueStore.loadError) {
+    ElMessage.error(queueStore.loadError)
+  } else {
+    ElMessage.info('已同步最新待重排名单')
+  }
 }
 
 onMounted(() => {

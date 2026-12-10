@@ -78,11 +78,11 @@
           {{ submitting ? '正在登录...' : '立 即 登 录' }}
         </button>
 
-        <!-- 快捷测试账号填入 -->
-        <view class="quick-fill">
-          <text class="quick-title">实训演示专用快捷入口：</text>
+        <!-- 仅开发环境且显式开启 VITE_DEMO_SHORTCUTS 时展示快捷填入 -->
+        <view v-if="showDemoShortcuts" class="quick-fill">
+          <text class="quick-title">开发测试快捷填入（需真实后端鉴权）：</text>
           <button class="quick-btn" @tap="quickFill('owner01', '123456')">
-            一键填入宠主测试号 (owner01 / 123456)
+            填入测试宠主账号 (owner01)
           </button>
         </view>
       </view>
@@ -100,6 +100,7 @@ import { ref, reactive } from 'vue'
 import { useUserStore } from '../../store/user'
 
 const userStore = useUserStore()
+const showDemoShortcuts = import.meta.env.DEV && import.meta.env.VITE_DEMO_SHORTCUTS === 'true'
 
 const loginType = ref('account')
 const showPassword = ref(false)
@@ -107,11 +108,12 @@ const agreed = ref(true)
 const submitting = ref(false)
 
 const form = reactive({
-  username: 'owner',
-  password: '123456'
+  username: '',
+  password: ''
 })
 
 function quickFill(user, pwd) {
+  if (!showDemoShortcuts) return
   form.username = user
   form.password = pwd
   uni.showToast({ title: '已填入测试宠主账号', icon: 'none' })

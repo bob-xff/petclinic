@@ -6,11 +6,11 @@
       <text class="conn-text">{{ connectionNotice }}</text>
     </view>
 
-    <!-- 核心叫号票卡片 (呼吸微动动画) -->
-    <view class="ticket-hero-card">
+    <!-- 核心叫号票卡片 (仅存在真实候诊票据时展示) -->
+    <view v-if="myTicket" class="ticket-hero-card">
       <view class="ticket-header">
         <text class="clinic-name">小萌宠门诊 · 门诊候诊</text>
-        <view class="room-pill">{{ myTicket.roomName || '1号内科诊室' }}</view>
+        <view class="room-pill">{{ myTicket.roomName || '门诊诊室' }}</view>
       </view>
 
       <!-- 票号与呼叫状态动画圈 -->
@@ -49,6 +49,11 @@
       </view>
     </view>
 
+    <view v-else class="ticket-hero-card" style="text-align: center; padding: 48rpx 28rpx;">
+      <text style="display:block; font-size: 30rpx; font-weight: 700; color: #0F172A;">当前暂无有效候诊排号</text>
+      <text style="display:block; font-size: 24rpx; color: #64748B; margin-top: 12rpx;">预约成功后在到店前30分钟自助签到或前台扫码，将在此实时显示叫号进度</text>
+    </view>
+
     <!-- 3 诊室并行实时叫号看板 (规则4: 3诊室并行叫号) -->
     <view class="card parallel-clinics-card">
       <view class="card-title-bar">
@@ -61,7 +66,7 @@
           v-for="room in parallelRooms"
           :key="room.id"
           class="room-box"
-          :class="{ active: room.name === myTicket.roomName }"
+          :class="{ active: myTicket && room.name === myTicket.roomName }"
         >
           <view class="room-top">
             <text class="r-name">{{ room.name }}</text>
@@ -69,7 +74,7 @@
           </view>
           <view class="r-calling">
             <text class="label">当前正在呼叫</text>
-            <text class="call-no" :class="{ 'is-me': room.currentCallingNo === myTicket.ticketNo }">
+            <text class="call-no" :class="{ 'is-me': myTicket && room.currentCallingNo === myTicket.ticketNo }">
               {{ room.currentCallingNo || '空闲中' }}
             </text>
           </view>
@@ -93,13 +98,12 @@
       </view>
     </view>
 
-    <!-- 演示联调快捷模拟按钮 -->
+    <!-- 实时连接刷新 -->
     <view class="demo-test-box">
-      <text class="demo-title">实训联调测试工具：</text>
+      <text class="demo-title">连接诊断：</text>
       <view class="demo-btns">
-        <button class="btn-demo" @tap="mockCallMe">模拟呼叫我的号</button>
-        <button class="btn-demo" @tap="mockAdvanceQueue">模拟排队顺延</button>
-        <button class="btn-demo" @tap="reconnectWS">重连 WebSocket</button>
+        <button class="btn-demo" @tap="loadQueueSnapshot">手动刷新队列</button>
+        <button class="btn-demo" @tap="reconnectWS">重连实时推送</button>
       </view>
     </view>
   </view>
@@ -108,38 +112,87 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { useUserStore } from '../../store/user'
 import { QueueSocketClient } from '../../utils/websocket'
 import * as queueApi from '../../api/queue'
 
+const userStore = useUserStore()
 let socketClient = null
+const targetTicketId = ref(null)
 
-const connectionStatus = ref('connected')
-const connectionNotice = ref('实时叫号通道已建立 (WebSocket)')
+const connectionStatus = ref('reconnecting')
+const connectionNotice = ref('正在连接实时叫号服务...')
 
-const myTicket = ref({
-  id: 1,
-  ticketNo: 'A003',
-  roomName: '1号内科诊室',
-  doctorName: '李主任',
-  petName: '奥利奥 (Oreo)',
-  aheadCount: 2,
-  estimatedMinutes: 15,
-  status: 0 // 0:排队中, 1:呼叫中, 2:就诊中, 3:已完成, 4:已过号
-})
+const myTicket = ref(null)
+const parallelRooms = ref([])
 
-const parallelRooms = ref([
-  { id: 1, name: '1号内科诊室', doctor: '李主任', currentCallingNo: 'A002', waitingCount: 3 },
-  { id: 2, name: '2号外科诊室', doctor: '张医生', currentCallingNo: 'B001', waitingCount: 1 },
-  { id: 3, name: '3号疫苗保健室', doctor: '王医生', currentCallingNo: 'C004', waitingCount: 2 }
-])
+const mapTicketStatusCode = (status) => {
+  if (typeof status === 'number') return status
+  const s = String(status || '').toUpperCase()
+  if (s === 'CALLING') return 1
+  if (s === 'IN_VISIT') return 2
+  if (s === 'COMPLETED' || s === 'FINISHED') return 3
+  if (s === 'PASSED' || s === 'REQUEUE') return 4
+  return 0
+}
+
+async function loadQueueSnapshot() {
+  try {
+    const screenRes = await queueApi.getDepartmentQueue().catch(() => null)
+    if (screenRes && Array.isArray(screenRes.consultingRooms)) {
+      const waitingByDept = {}
+      ;(Array.isArray(screenRes.waitingList) ? screenRes.waitingList : []).forEach(w => {
+        const key = w.deptId || w.deptName
+        waitingByDept[key] = (waitingByDept[key] || 0) + 1
+      })
+      parallelRooms.value = screenRes.consultingRooms.map((cr, idx) => ({
+        id: cr.deptId || idx + 1,
+        name: cr.deptName || `${cr.roomNo || ''} 诊室`,
+        doctor: cr.doctorName || '值班兽医',
+        currentCallingNo: cr.ticketNo && cr.ticketNo !== '--' ? cr.ticketNo : '',
+        waitingCount: waitingByDept[cr.deptId] || waitingByDept[cr.deptName] || 0
+      }))
+    }
+
+    if (userStore.token) {
+      let ticketData = null
+      if (targetTicketId.value) {
+        ticketData = await queueApi.getTicketDetail(targetTicketId.value).catch(() => null)
+      }
+      if (!ticketData) {
+        const myTickets = await queueApi.getMyQueueTickets().catch(() => [])
+        const arr = Array.isArray(myTickets) ? myTickets : (myTickets?.records || [])
+        ticketData = arr.length > 0 ? arr[0] : null
+      }
+      if (ticketData) {
+        const ahead = ticketData.aheadCount ?? Math.max(0, (ticketData.sequenceNo || 1) - 1)
+        myTicket.value = {
+          id: ticketData.id,
+          ticketNo: ticketData.ticketNo || ticketData.ticketNumber,
+          roomName: ticketData.deptName || ticketData.roomNo || '门诊诊室',
+          doctorName: ticketData.doctorName || '主治兽医',
+          petName: ticketData.petName || '就诊宠物',
+          aheadCount: ahead,
+          estimatedMinutes: ahead * 6,
+          status: mapTicketStatusCode(ticketData.status)
+        }
+      } else {
+        myTicket.value = null
+      }
+    }
+  } catch (e) {
+    console.warn('[QueueProgress] 刷新排队状态失败:', e)
+  }
+}
 
 onLoad((options) => {
   if (options && options.ticketId) {
-    console.log('加载指定排队票:', options.ticketId)
+    targetTicketId.value = options.ticketId
   }
 })
 
-onMounted(() => {
+onMounted(async () => {
+  await loadQueueSnapshot()
   initQueueSocket()
 })
 
@@ -151,7 +204,7 @@ onUnmounted(() => {
 
 function initQueueSocket() {
   socketClient = new QueueSocketClient({
-    ticketId: myTicket.value.ticketNo,
+    ticketId: myTicket.value?.ticketNo || '',
     onStatusChange: (status, msg) => {
       if (status === 'CONNECTED') {
         connectionStatus.value = 'connected'
@@ -171,15 +224,7 @@ function initQueueSocket() {
       handleSocketMessage(msg)
     },
     pollingFn: async () => {
-      // 降级轮询接口
-      try {
-        const res = await queueApi.getMyQueueTickets()
-        if (res && res.records) {
-          // 更新状态
-        }
-      } catch (e) {
-        // ignore
-      }
+      await loadQueueSnapshot()
     }
   })
 
@@ -187,8 +232,9 @@ function initQueueSocket() {
 }
 
 function handleSocketMessage(msg) {
-  if (msg.type === 'CALL_TICKET') {
-    if (msg.ticketNo === myTicket.value.ticketNo) {
+  if (msg.type === 'CALL_TICKET' || msg.type === 'QUEUE_UPDATE') {
+    loadQueueSnapshot()
+    if (msg.type === 'CALL_TICKET' && myTicket.value && (msg.ticketNo === myTicket.value.ticketNo || msg.ticketNumber === myTicket.value.ticketNo)) {
       myTicket.value.status = 1
       uni.showModal({
         title: '📢 轮到您就诊啦！',
@@ -211,32 +257,11 @@ function getTicketStatusText(status) {
   return map[status] || '排队中'
 }
 
-function mockCallMe() {
-  myTicket.value.status = 1
-  myTicket.value.aheadCount = 0
-  myTicket.value.estimatedMinutes = 0
-  parallelRooms.value[0].currentCallingNo = myTicket.value.ticketNo
-
-  uni.vibrateLong()
-  uni.showModal({
-    title: '🔔 诊室呼叫通知',
-    content: `【${myTicket.value.ticketNo}】请到 ${myTicket.value.roomName} 就诊！`,
-    showCancel: false
-  })
-}
-
-function mockAdvanceQueue() {
-  if (myTicket.value.aheadCount > 0) {
-    myTicket.value.aheadCount--
-    myTicket.value.estimatedMinutes = myTicket.value.aheadCount * 8
-    uni.showToast({ title: '队列前进一步', icon: 'none' })
-  }
-}
-
 function reconnectWS() {
   if (socketClient) {
     socketClient.connect()
   }
+  loadQueueSnapshot()
 }
 </script>
 

@@ -170,33 +170,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 const loading = ref(false)
 const filterForm = reactive({ keyword: '' })
 
-const ownerList = ref([
-  {
-    id: 1001,
-    realName: '李建国',
-    phone: '13800138001',
-    petCount: 2,
-    memberPoints: 320,
-    missCount: 0,
-    createTime: '2026-03-15',
-    pets: [
-      { id: 1, name: '可可', species: '犬', breed: '金毛寻回犬', gender: 1, isNeutered: true, birthDate: '2023-04-10', weight: 24.5, allergyHistory: '头孢类过敏' },
-      { id: 2, name: '小黄', species: '猫', breed: '中华田园橘猫', gender: 1, isNeutered: true, birthDate: '2024-02-01', weight: 4.6, allergyHistory: '' }
-    ]
-  },
-  {
-    id: 1002,
-    realName: '赵小雅',
-    phone: '13900139002',
-    petCount: 1,
-    memberPoints: 150,
-    missCount: 2,
-    createTime: '2026-05-20',
-    pets: [
-      { id: 3, name: '咪咪', species: '猫', breed: '英国短毛猫', gender: 2, isNeutered: false, birthDate: '2024-01-15', weight: 3.8, allergyHistory: '' }
-    ]
-  }
-])
+const ownerList = ref([])
 
 const showPetsDrawer = ref(false)
 const currentOwner = ref(null)
@@ -218,10 +192,11 @@ const addPetRules = {
 const fetchOwnerList = async () => {
   loading.value = true
   try {
-    const res = await listOwners(filterForm).catch(() => null)
-    if (res && res.records) {
-      ownerList.value = res.records
-    }
+    const res = await listOwners(filterForm)
+    ownerList.value = res?.records || (Array.isArray(res) ? res : [])
+  } catch (e) {
+    ElMessage.error(e?.message || '加载客户与宠物档案失败')
+    ownerList.value = []
   } finally {
     loading.value = false
   }
@@ -245,34 +220,33 @@ const openAddPetDialog = (owner) => {
 }
 
 const submitAddOwner = async () => {
+  if (!addOwnerForm.realName || !addOwnerForm.phone) {
+    ElMessage.warning('请填写客户姓名与手机号')
+    return
+  }
   try {
     await createOwner(addOwnerForm)
-  } catch (e) {}
-  ownerList.value.unshift({
-    id: 1000 + ownerList.value.length + 1,
-    ...addOwnerForm,
-    petCount: 0,
-    memberPoints: 0,
-    missCount: 0,
-    createTime: new Date().toISOString().split('T')[0],
-    pets: []
-  })
-  ElMessage.success('新客户建档成功！')
-  showAddOwnerDialog.value = false
+    ElMessage.success('新客户建档成功！')
+    showAddOwnerDialog.value = false
+    await fetchOwnerList()
+  } catch (e) {
+    ElMessage.error(e?.message || '新增客户建档失败')
+  }
 }
 
 const submitAddPet = async () => {
+  if (!addPetForm.name || !addPetForm.breed) {
+    ElMessage.warning('请填写宠物名称与品种')
+    return
+  }
   try {
     await createPet({ ownerId: currentOwner.value.id, ...addPetForm })
-  } catch (e) {}
-  if (!currentOwner.value.pets) currentOwner.value.pets = []
-  currentOwner.value.pets.push({
-    id: Date.now(),
-    ...addPetForm,
-    birthDate: '2025-01-01'
-  })
-  ElMessage.success(`成功为客户登记新宠物【${addPetForm.name}】`)
-  showAddPetDialog.value = false
+    ElMessage.success(`成功为客户登记新宠物【${addPetForm.name}】`)
+    showAddPetDialog.value = false
+    await fetchOwnerList()
+  } catch (e) {
+    ElMessage.error(e?.message || '登记宠物失败')
+  }
 }
 
 const handleResetMiss = (owner) => {
@@ -283,14 +257,16 @@ const handleResetMiss = (owner) => {
   ).then(async () => {
     try {
       await resetOwnerMissCount(owner.id)
-    } catch (e) {}
-    owner.missCount = 0
-    ElMessage.success('已解除爽约锁定，恢复预约挂号资格')
+      owner.missCount = 0
+      ElMessage.success('已解除爽约锁定，恢复预约挂号资格')
+    } catch (e) {
+      ElMessage.error(e?.message || '解除爽约限制失败')
+    }
   }).catch(() => {})
 }
 
 const showWeightCurve = (pet) => {
-  ElMessage.info(`宠物【${pet.name}】历史体重：23.8kg -> 24.2kg -> 24.5kg，成长平稳`)
+  ElMessage.info(`宠物【${pet.name}】当前建档体重：${pet.weight ?? '--'} kg`)
 }
 
 onMounted(() => {

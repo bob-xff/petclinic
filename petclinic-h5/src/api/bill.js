@@ -16,8 +16,12 @@ export function getBillDetail(id) {
   return request.get(`/bills/${id}`)
 }
 
+export function getBillItems(id) {
+  return request.get(`/bills/${id}/items`)
+}
+
 /**
- * 模拟在线支付账单 (模拟微信/支付宝快捷扣费)
+ * 在线缴费结算账单（训练演示环境模拟支付通道，提交真实数据库支付状态流转）
  * @param {Number|String} id 账单ID
  * @param {Object} data { payMethod, amount }
  */

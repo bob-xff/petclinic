@@ -1,5 +1,10 @@
 <template>
   <view class="record-page safe-bottom">
+    <view v-if="!record" class="card" style="padding: 60rpx 32rpx; text-align: center;">
+      <text style="display:block; font-size: 30rpx; font-weight: 600; color: #334155;">{{ loadError || '暂无已归档门诊电子病历' }}</text>
+      <button class="btn-primary" style="margin-top: 28rpx;" @tap="quickBookRevisit">去预约门诊</button>
+    </view>
+    <template v-else>
     <!-- 顶部就诊基础信息卡片 -->
     <view class="hero-card">
       <view class="clinic-flag">小萌宠门诊 · 电子病历</view>
@@ -177,97 +182,49 @@
         <text class="log-content">{{ log.content }}</text>
       </view>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { useUserStore } from '../../store/user'
 import * as recordApi from '../../api/record'
 
+const userStore = useUserStore()
 const recordId = ref(null)
+const record = ref(null)
+const loadError = ref('')
 
-const record = ref({
-  id: 501,
-  recordNo: 'MR202611150012',
-  visitDate: '2026-11-15 10:15',
-  petSpecies: 'cat',
-  petName: '奥利奥 (Oreo)',
-  petBreed: '英国短毛猫 (蓝白)',
-  petAge: '1岁3个月',
-  doctorName: '李主任',
-  doctorTitle: '全科主治兽医师',
-  deptName: '小动物内科 (1号诊室)',
-  weight: 4.35,
-  temperature: 38.6,
-  heartRate: 140,
-  chiefComplaint: '主人述昨日夜间至今晨呕吐胃内容物2次，微带白色泡沫，排便一次稍软，食欲减退，精神尚可。',
-  physicalExam: '可视黏膜粉红，水合状态良好，毛细血管再充盈时间 CRT < 2s。触诊腹部中前段轻微敏感，听诊心肺音正常，未触及明显肠道异物结块。',
-  diagnosis: '急性轻度肠胃炎 (疑似饮食突换或轻微应激引起)',
-  prescStatus: 'PAID',
-  prescriptionItems: [
-    {
-      id: 1,
-      drugName: '奥美拉唑胶囊 (速诺伴侣)',
-      specification: '10mg * 14粒/盒',
-      usageMethod: '口服 每日1次 每次半粒 (餐前)',
-      quantity: 1,
-      unit: '盒',
-      subtotal: '45.00'
-    },
-    {
-      id: 2,
-      drugName: '蒙脱石散剂 (宠物用)',
-      specification: '3g * 10袋/盒',
-      usageMethod: '温水溶服 每日2次 每次0.5袋',
-      quantity: 1,
-      unit: '盒',
-      subtotal: '38.00'
-    },
-    {
-      id: 3,
-      drugName: '复合益生菌膏',
-      specification: '50ml/支',
-      usageMethod: '口服 每日1次 每次2ml',
-      quantity: 1,
-      unit: '支',
-      subtotal: '68.00'
-    }
-  ],
-  doctorAdvice: '遵医嘱按时服用保护胃粘膜药物。停喂干粮半天，期间给予温开水或适量电解质液，好转后以易消化肠胃处方罐头少食多餐过渡。',
-  examOrders: [
-    {
-      id: 1,
-      itemName: '猫胰腺炎特异性脂酶快检 (fPL)',
-      status: 'DONE',
-      conclusion: '检测结果为阴性，基本排除急性坏死性胰腺炎',
-      metrics: {
-        'fPL 快速判读': { value: '阴性', unit: '', isAbnormal: false, refRange: '阴性 (<3.5 ug/L)' }
-      }
-    },
-    {
-      id: 2,
-      itemName: '猫全血常规五分类 (CBC)',
-      status: 'DONE',
-      conclusion: '白细胞总数未见明显升高，未见急性全身性严重感染征象',
-      metrics: {
-        '白细胞计数 (WBC)': { value: '8.4', unit: '10^9/L', isAbnormal: false, refRange: '5.5 ~ 19.5' },
-        '红细胞计数 (RBC)': { value: '8.8', unit: '10^12/L', isAbnormal: false, refRange: '5.0 ~ 10.0' },
-        '血小板计数 (PLT)': { value: '290', unit: '10^9/L', isAbnormal: false, refRange: '180 ~ 550' }
-      }
-    }
-  ],
-  revisitDate: '2026-11-22',
-  revisitReason: '若仍有频繁干呕或持续软便，建议携带便样前来复查',
-  addendumLogs: [
-    {
-      id: 1,
-      doctorName: '李主任',
-      createTime: '2026-11-15 11:30',
-      content: '【追加记录】接诊后1小时宠主致电反馈：服药前补充喂食了少许温水，未见二次呕吐，精神状态良好。嘱继续观察。'
-    }
-  ]
-})
+const normalizeRecord = (raw) => {
+  if (!raw) return null
+  return {
+    id: raw.id,
+    recordNo: raw.recordNo || `MR${raw.id}`,
+    visitDate: raw.createTime || raw.visitDate || '--',
+    petSpecies: raw.petSpecies === '猫' || raw.petSpecies === 'cat' ? 'cat' : 'dog',
+    petName: raw.petName || '就诊宠物',
+    petBreed: raw.petBreed || '',
+    petAge: raw.petAge || '',
+    doctorName: raw.doctorName || '接诊兽医',
+    doctorTitle: raw.doctorTitle || '执业兽医师',
+    deptName: raw.deptName || '小萌宠门诊',
+    weight: raw.weightKg ?? raw.weight ?? '--',
+    temperature: raw.temperature ?? '--',
+    heartRate: raw.heartRate ?? '--',
+    chiefComplaint: raw.chiefComplaint || '--',
+    physicalExam: raw.physicalExam || '--',
+    diagnosis: raw.diagnosis || '--',
+    prescStatus: raw.prescStatus || 'PAID',
+    prescriptionItems: Array.isArray(raw.prescriptionItems) ? raw.prescriptionItems : [],
+    doctorAdvice: raw.doctorAdvice || raw.treatmentPlan || '遵医嘱按时用药与复诊',
+    examOrders: Array.isArray(raw.examOrders) ? raw.examOrders : [],
+    revisitDate: raw.revisitDate || '',
+    revisitReason: raw.revisitReason || '',
+    addendumLogs: Array.isArray(raw.addendumLogs) ? raw.addendumLogs : []
+  }
+}
 
 onLoad((options) => {
   if (options && options.id) {
@@ -276,13 +233,28 @@ onLoad((options) => {
 })
 
 onMounted(async () => {
-  if (recordId.value) {
-    try {
-      const res = await recordApi.getRecordDetail(recordId.value)
-      if (res) record.value = { ...record.value, ...res }
-    } catch (e) {
-      console.warn('获取病历详情失败，使用演示数据:', e)
+  if (!userStore.token) {
+    loadError.value = '请先登录宠主账号查看电子病历'
+    return
+  }
+  try {
+    let targetId = recordId.value
+    if (!targetId) {
+      const list = await recordApi.getMyRecords({ pageNum: 1, pageSize: 1 })
+      const records = list?.records || (Array.isArray(list) ? list : [])
+      if (records.length > 0) {
+        targetId = records[0].id
+      }
     }
+    if (!targetId) {
+      record.value = null
+      return
+    }
+    const res = await recordApi.getRecordDetail(targetId)
+    record.value = normalizeRecord(res)
+  } catch (e) {
+    loadError.value = e?.message || '获取电子病历详情失败'
+    uni.showToast({ title: loadError.value, icon: 'none' })
   }
 })
 

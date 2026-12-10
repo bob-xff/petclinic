@@ -46,3 +46,12 @@ export function getTodayVisitStats() {
     method: 'get'
   })
 }
+
+// 院长经营看板聚合统计（真实数据库汇总）
+export function getDashboardStats(params = {}) {
+  return request({
+    url: '/visits/dashboard-stats',
+    method: 'get',
+    params
+  })
+}

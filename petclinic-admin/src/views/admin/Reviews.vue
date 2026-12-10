@@ -138,36 +138,7 @@ import { ElMessage } from 'element-plus'
 const loading = ref(false)
 const filterForm = reactive({ status: '', rating: '' })
 
-const reviewList = ref([
-  {
-    id: 1,
-    ownerName: '李建国',
-    petName: '可可',
-    species: '金毛犬',
-    doctorName: '张医生',
-    rating: 5,
-    isAnonymous: false,
-    content: '张医生非常有耐心，检查非常细致，狗狗急性肠胃炎吃药两天就活蹦乱跳了，很负责！',
-    hasSensitiveWords: false,
-    status: 1,
-    replyContent: '感谢您的认可与信任，祝愿可可健康快乐成长！',
-    createTime: '2026-11-16 16:30'
-  },
-  {
-    id: 2,
-    ownerName: '赵小雅',
-    petName: '咪咪',
-    species: '英短猫',
-    doctorName: '王医生',
-    rating: 4,
-    isAnonymous: false,
-    content: '医院环境很干净，分诊也快，就是周末就诊人稍微有点多，等了大概20分钟。',
-    hasSensitiveWords: false,
-    status: 0,
-    replyContent: '',
-    createTime: '2026-11-17 11:20'
-  }
-])
+const reviewList = ref([])
 
 const showReplyModal = ref(false)
 const currentReview = ref(null)
@@ -194,10 +165,11 @@ const getAuditStatusLabel = (status) => {
 const fetchReviews = async () => {
   loading.value = true
   try {
-    const res = await listReviews(filterForm).catch(() => null)
-    if (res && res.records) {
-      reviewList.value = res.records
-    }
+    const res = await listReviews(filterForm)
+    reviewList.value = res?.records || (Array.isArray(res) ? res : [])
+  } catch (e) {
+    ElMessage.error(e?.message || '加载就诊评价列表失败')
+    reviewList.value = []
   } finally {
     loading.value = false
   }
@@ -218,7 +190,7 @@ const handleAudit = async (row, status) => {
     row.status = status
     ElMessage.success(status === 1 ? '评价审核通过，已公开' : '评价已屏蔽隐藏')
   } catch (e) {
-    console.error('审核操作失败:', e)
+    ElMessage.error(e?.message || '评价审核失败')
   }
 }
 
@@ -235,10 +207,12 @@ const submitReply = async () => {
   }
   try {
     await replyReview(currentReview.value.id, { reply: replyText.value })
-  } catch (e) {}
-  currentReview.value.replyContent = replyText.value
-  ElMessage.success('官方回复成功！移动端宠主将收到提醒')
-  showReplyModal.value = false
+    currentReview.value.replyContent = replyText.value
+    ElMessage.success('官方回复成功！移动端宠主将收到提醒')
+    showReplyModal.value = false
+  } catch (e) {
+    ElMessage.error(e?.message || '官方回复提交失败')
+  }
 }
 
 onMounted(() => {

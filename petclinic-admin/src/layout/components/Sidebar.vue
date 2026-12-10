@@ -57,45 +57,20 @@
 
     <!-- 底部区域：工作空间角色切换器 + 候诊大屏直达 -->
     <div class="sidebar-bottom-actions">
-      <el-popover
-        placement="top-start"
-        :width="232"
-        trigger="click"
-        popper-class="workspace-switcher-popover"
+      <div
+        class="workspace-capsule"
+        :title="isCollapse ? `${currentWorkspace.name} · ${userStore.userName}（点击重新登录切换账号）` : '点击注销并切换账号'"
+        @click="handleSwitchAccount"
       >
-        <template #reference>
-          <div class="workspace-capsule" :title="isCollapse ? currentWorkspace.label : ''">
-            <span class="ws-icon-badge" :class="currentRole">
-              <el-icon :size="15"><component :is="currentWorkspace.icon" /></el-icon>
-            </span>
-            <div class="ws-meta" v-show="!isCollapse">
-              <span class="ws-title">{{ currentWorkspace.name }}</span>
-              <span class="ws-sub">{{ currentWorkspace.roleName }}</span>
-            </div>
-            <el-icon v-show="!isCollapse" class="switch-arrow"><ArrowUp /></el-icon>
-          </div>
-        </template>
-
-        <div class="workspace-popup-menu">
-          <div class="popup-title">切换演示工作空间 / 角色视图</div>
-          <div
-            v-for="ws in workspaces"
-            :key="ws.role"
-            class="ws-option-item"
-            :class="{ active: currentRole === ws.role }"
-            @click="switchWorkspace(ws)"
-          >
-            <span class="item-icon-box" :class="ws.role">
-              <el-icon :size="15"><component :is="ws.icon" /></el-icon>
-            </span>
-            <div class="item-info">
-              <span class="item-name">{{ ws.name }}</span>
-              <span class="item-role">{{ ws.roleName }}</span>
-            </div>
-            <el-icon v-if="currentRole === ws.role" class="check-icon"><Check /></el-icon>
-          </div>
+        <span class="ws-icon-badge" :class="currentRole">
+          <el-icon :size="15"><component :is="currentWorkspace.icon" /></el-icon>
+        </span>
+        <div class="ws-meta" v-show="!isCollapse">
+          <span class="ws-title">{{ currentWorkspace.name }}</span>
+          <span class="ws-sub">{{ userStore.userName }} · 切换账号</span>
         </div>
-      </el-popover>
+        <el-icon v-show="!isCollapse" class="switch-arrow"><ArrowUp /></el-icon>
+      </div>
 
       <button class="screen-btn-styled" @click="openScreen" :title="isCollapse ? '打开候诊大屏' : ''">
         <el-icon :size="16"><Monitor /></el-icon>
@@ -181,21 +156,11 @@ const currentWorkspace = computed(() => {
   return workspaces.find(w => w.role === currentRole.value) || workspaces[0]
 })
 
-const switchWorkspace = (ws) => {
-  userStore.role = ws.role
-  localStorage.setItem('petclinic_role', ws.role)
-  if (ws.role === 'nurse') {
-    userStore.userInfo = { id: 2, username: 'nurse01', realName: '李婷婷 (前台分诊)', role: 'nurse' }
-  } else if (ws.role === 'doctor') {
-    userStore.userInfo = { id: 3, username: 'doc_internal', realName: '赵建华 (内科医生)', role: 'doctor' }
-  } else {
-    userStore.userInfo = { id: 1, username: 'admin', realName: '张宏远 (院长)', role: 'admin' }
-  }
-  localStorage.setItem('petclinic_user', JSON.stringify(userStore.userInfo))
-
-  ElMessage.success(`工作空间已切换至：${ws.name} (${ws.roleName})`)
+const handleSwitchAccount = async () => {
+  await userStore.logout()
+  ElMessage.info('已安全退出当前会话，请使用目标角色账号重新登录')
   emit('navigate')
-  router.push(ws.redirect)
+  router.push('/login')
 }
 
 const handleMenuSelect = () => {

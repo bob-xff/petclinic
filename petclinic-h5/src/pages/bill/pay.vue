@@ -1,5 +1,10 @@
 <template>
   <view class="pay-page safe-bottom">
+    <view v-if="!bill" class="card" style="padding: 60rpx 32rpx; text-align: center;">
+      <text style="display:block; font-size: 30rpx; font-weight: 600; color: #334155;">{{ loadError || '当前暂无待结算或已开立的门诊账单' }}</text>
+      <button class="btn-primary" style="margin-top: 28rpx;" @tap="goHome">返回门诊首页</button>
+    </view>
+    <template v-else>
     <!-- 顶部账单状态 -->
     <view class="bill-header" :class="bill.payStatus === 1 ? 'paid' : 'unpaid'">
       <view class="status-box">
@@ -156,43 +161,43 @@
         查看处方及取药指引
       </button>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
+import { useUserStore } from '../../store/user'
 import * as billApi from '../../api/bill'
 
+const userStore = useUserStore()
 const billId = ref(null)
 const selectedPayMethod = ref('wechat')
 const paying = ref(false)
+const bill = ref(null)
+const loadError = ref('')
 
-const bill = ref({
-  id: 1,
-  billNo: 'BILL202611150089',
-  createTime: '2026-11-15 10:35',
-  petName: '奥利奥 (Oreo)',
-  petBreed: '英国短毛猫',
-  doctorName: '李主任',
-  deptName: '小动物内科',
-  totalAmount: '281.00',
-  discountAmount: '0.00',
-  payStatus: 0, // 0: 待支付, 1: 已支付
-  items: {
-    consultation: [
-      { name: '内科专家挂号与诊查费', quantity: 1, price: '50.00' }
-    ],
-    exams: [
-      { name: '猫全血常规五分类 (CBC)', quantity: 1, price: '80.00' }
-    ],
-    drugs: [
-      { name: '奥美拉唑胶囊 (10mg*14粒)', quantity: 1, price: '45.00' },
-      { name: '蒙脱石散剂 (3g*10袋)', quantity: 1, price: '38.00' },
-      { name: '复合益生菌膏 (50ml)', quantity: 1, price: '68.00' }
-    ]
+const groupBillItems = (items) => {
+  const groups = { consultation: [], exams: [], drugs: [], treatments: [] }
+  ;(Array.isArray(items) ? items : []).forEach(it => {
+    const entry = {
+      name: it.itemName,
+      quantity: it.quantity || 1,
+      price: Number(it.itemAmount || it.unitPrice || 0).toFixed(2)
+    }
+    if (it.itemType === 'registration') groups.consultation.push(entry)
+    else if (it.itemType === 'exam') groups.exams.push(entry)
+    else if (it.itemType === 'medicine') groups.drugs.push(entry)
+    else groups.treatments.push(entry)
+  })
+  return {
+    consultation: groups.consultation.length ? groups.consultation : null,
+    exams: groups.exams.length ? groups.exams : null,
+    drugs: groups.drugs.length ? groups.drugs : null,
+    treatments: groups.treatments.length ? groups.treatments : null
   }
-})
+}
 
 onLoad((options) => {
   if (options && options.id) {
@@ -201,40 +206,75 @@ onLoad((options) => {
 })
 
 onMounted(async () => {
-  if (billId.value) {
-    try {
-      const res = await billApi.getBillDetail(billId.value)
-      if (res) bill.value = { ...bill.value, ...res }
-    } catch (e) {
-      console.warn('获取账单详情失败，使用演示数据:', e)
+  if (!userStore.token) {
+    loadError.value = '请先登录宠主账号查看账单详情'
+    return
+  }
+  try {
+    let targetId = billId.value
+    let detail = null
+    if (targetId) {
+      detail = await billApi.getBillDetail(targetId)
+    } else {
+      const listRes = await billApi.getMyBills({ pageNum: 1, pageSize: 1 })
+      const records = listRes?.records || (Array.isArray(listRes) ? listRes : [])
+      if (records.length > 0) {
+        detail = records[0]
+        targetId = detail.id
+      }
     }
+    if (!detail) {
+      bill.value = null
+      return
+    }
+    const rawItems = await billApi.getBillItems(targetId).catch(() => [])
+    bill.value = {
+      id: detail.id,
+      visitId: detail.visitId,
+      billNo: detail.billNo || detail.billNumber || `B${detail.id}`,
+      createTime: detail.createTime || '--',
+      petName: detail.petName || '就诊爱宠',
+      petBreed: detail.species || '宠物',
+      doctorName: detail.doctorName || '接诊兽医',
+      deptName: '小萌宠门诊',
+      totalAmount: Number(detail.totalAmount || detail.actualAmount || 0).toFixed(2),
+      discountAmount: '0.00',
+      payStatus: detail.payStatus ?? (detail.status === 'PAID' ? 1 : 0),
+      items: groupBillItems(rawItems)
+    }
+  } catch (e) {
+    loadError.value = e?.message || '获取账单详情失败'
+    uni.showToast({ title: loadError.value, icon: 'none' })
   }
 })
 
 async function handleSimulatePay() {
+  if (!bill.value?.id) return
   paying.value = true
   try {
-    try {
-      await billApi.payBill(bill.value.id, {
-        payMethod: selectedPayMethod.value,
-        amount: bill.value.totalAmount
-      })
-    } catch (e) {
-      // 演示模拟环境直接流转
-    }
+    await billApi.payBill(bill.value.id, {
+      payMethod: selectedPayMethod.value,
+      amount: bill.value.totalAmount
+    })
 
     bill.value.payStatus = 1
     uni.showModal({
       title: '🎉 支付成功！',
       content: '门诊费用 ¥' + bill.value.totalAmount + ' 已结清！\n处方发药权限已自动解锁，请前往 1 楼药房窗口凭预约码取药。',
       confirmColor: '#FF9A3C',
-      confirmText: '去取药/看病历',
+      confirmText: '查看病历记录',
       showCancel: false,
       success: () => {
         uni.navigateTo({
-          url: '/pages/record/detail?id=501'
+          url: '/pages/record/detail'
         })
       }
+    })
+  } catch (e) {
+    uni.showModal({
+      title: '缴费未完成',
+      content: e?.message || '支付请求失败，请检查网络或确认账单状态',
+      showCancel: false
     })
   } finally {
     paying.value = false
@@ -243,8 +283,12 @@ async function handleSimulatePay() {
 
 function viewPrescriptionRecord() {
   uni.navigateTo({
-    url: '/pages/record/detail?id=501'
+    url: '/pages/record/detail'
   })
+}
+
+function goHome() {
+  uni.switchTab({ url: '/pages/home/home' })
 }
 </script>
 

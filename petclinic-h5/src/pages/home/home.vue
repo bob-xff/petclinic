@@ -18,8 +18,27 @@
       </view>
     </view>
 
-    <!-- 2. 智能就医动态岛 (航空登机牌样式 · 根据就诊状态自动变形) -->
-    <view class="boarding-pass-island" :class="activeVisit.status">
+    <!-- 2. 智能就医动态岛 (航空登机牌样式 · 根据真实就诊状态自动变形) -->
+    <view v-if="!isLoggedIn" class="boarding-pass-island BOOKED">
+      <view class="punch-hole left"></view>
+      <view class="punch-hole right"></view>
+      <view class="pass-head">
+        <view class="clinic-room-tag">
+          <text class="room-title">小萌宠门诊 · 访客模式</text>
+        </view>
+        <view class="pass-status-pill BOOKED">未登录</view>
+      </view>
+      <view class="pass-body booked-mode">
+        <view class="booked-info-row">
+          <text class="booked-time-slot">登录后查看真实候诊叫号、待缴账单与爱宠档案</text>
+        </view>
+        <button class="checkin-qr-btn" @tap="navTo('/pages/login/login')">
+          🔑 立即登录宠主账号
+        </button>
+      </view>
+    </view>
+
+    <view v-else-if="activeVisit" class="boarding-pass-island" :class="activeVisit.status">
       <!-- 登机牌左右半圆物理打孔缺口 -->
       <view class="punch-hole left"></view>
       <view class="punch-hole right"></view>
@@ -37,7 +56,7 @@
 
       <!-- 登机牌核心内容体 -->
       <!-- A: 候诊/呼叫态 -->
-      <view v-if="activeVisit.status === 'CALLING' || activeVisit.status === 'WAITING'" class="pass-body calling-mode">
+      <view v-if="activeVisit.status === 'CALLING' || activeVisit.status === 'WAITING'" class="pass-body calling-mode" @tap="navTo('/pages/queue/progress')">
         <view class="ticket-hero-line">
           <text class="big-ticket-num">{{ activeVisit.ticketNumber }}</text>
           <view class="pet-patient-meta">
@@ -58,13 +77,13 @@
       </view>
 
       <!-- B: 待缴费态 (暖琥珀高亮) -->
-      <view v-else-if="activeVisit.status === 'PENDING_PAY'" class="pass-body payment-mode" @tap="navTo('/pages/bill/pay')">
+      <view v-else-if="activeVisit.status === 'PENDING_PAY'" class="pass-body payment-mode" @tap="navTo('/pages/bill/pay?id=' + (activeVisit.billId || ''))">
         <view class="pay-alert-title">
           <text class="warn-icon">💰</text>
           <text class="pay-text">{{ activeVisit.doctorName }} 医生已完成接诊 · 待缴费</text>
         </view>
         <view class="pay-amount-action">
-          <text class="amount-val">¥{{ activeVisit.totalAmount.toFixed(2) }}</text>
+          <text class="amount-val">¥{{ Number(activeVisit.totalAmount || 0).toFixed(2) }}</text>
           <button class="pay-cta-btn">立即去缴费 ›</button>
         </view>
       </view>
@@ -72,11 +91,11 @@
       <!-- C: 已预约态 -->
       <view v-else class="pass-body booked-mode">
         <view class="booked-info-row">
-          <text class="booked-time-slot">预约时段: {{ activeVisit.timeSlot }}</text>
+          <text class="booked-time-slot">预约时段: {{ activeVisit.appointDate || '' }} {{ activeVisit.timeSlot }}</text>
           <text class="booked-code">预约凭码: {{ activeVisit.appointCode }}</text>
         </view>
-        <button class="checkin-qr-btn" @tap="navTo('/pages/queue/progress')">
-          📱 出示签到二维码
+        <button class="checkin-qr-btn" @tap="navTo('/pages/appointment/detail?id=' + (activeVisit.appointId || ''))">
+          📱 查看预约与到店签到
         </button>
       </view>
 
@@ -87,14 +106,40 @@
       </view>
     </view>
 
+    <view v-else class="boarding-pass-island BOOKED">
+      <view class="punch-hole left"></view>
+      <view class="punch-hole right"></view>
+      <view class="pass-head">
+        <view class="clinic-room-tag">
+          <text class="room-title">今日就诊行程</text>
+        </view>
+        <view class="pass-status-pill BOOKED">暂无待办</view>
+      </view>
+      <view class="pass-body booked-mode">
+        <view class="booked-info-row">
+          <text class="booked-time-slot">当前暂无进行中的预约或排队票据</text>
+        </view>
+        <button class="checkin-qr-btn" @tap="navTo('/pages/appointment/appointment', true)">
+          📅 立即预约门诊挂号
+        </button>
+      </view>
+    </view>
+
     <!-- 3. 拟物化多宠「健康护照卡」 (横向堆叠滑动) -->
     <view class="passport-swiper-section">
       <view class="section-title-row">
         <text class="section-title">爱宠健康护照</text>
-        <text class="add-pet-btn" @tap="navTo('/pages/pet/list')">+ 添加爱宠</text>
+        <text class="add-pet-btn" @tap="navTo('/pages/pet/list')">+ 管理爱宠</text>
       </view>
 
-      <scroll-view class="passport-scroll-x" scroll-x="true" show-scrollbar="false">
+      <view v-if="petList.length === 0" class="recent-visit-card" @tap="navTo(isLoggedIn ? '/pages/pet/list' : '/pages/login/login')">
+        <view class="visit-summary-text">
+          <text class="diag-bold">{{ isLoggedIn ? '尚未建立爱宠健康档案' : '登录后即可管理您的爱宠健康档案' }}</text>
+          <text class="doc-sign">{{ isLoggedIn ? '点击立即添加首只宠物 ›' : '点击前往登录 ›' }}</text>
+        </view>
+      </view>
+
+      <scroll-view v-else class="passport-scroll-x" scroll-x="true" show-scrollbar="false">
         <view class="passport-cards-row">
           <view
             v-for="pet in petList"
@@ -116,7 +161,7 @@
                   <text class="pet-name">{{ pet.name }}</text>
                   <text class="gender-pill">{{ pet.gender }} ({{ pet.neutered ? '已绝育' : '未绝育' }})</text>
                 </view>
-                <text class="breed-text">{{ pet.breed }} · {{ pet.age }} (相当于人类{{ pet.humanAge }}岁)</text>
+                <text class="breed-text">{{ pet.breed }} · {{ pet.age }}</text>
               </view>
               <view class="weight-badge">
                 <text class="w-val">{{ pet.weight }}</text>
@@ -128,15 +173,15 @@
             <view class="passport-capsules-row">
               <view class="status-capsule vaccine">
                 <text class="cap-icon">🛡️</text>
-                <text class="cap-text">核心疫苗保护中</text>
+                <text class="cap-text">电子疫苗本</text>
               </view>
               <view class="status-capsule deworm">
-                <text class="cap-icon">💊</text>
-                <text class="cap-text">驱虫剩 5 天</text>
+                <text class="cap-icon">📋</text>
+                <text class="cap-text">{{ pet.allergyHistory ? '有过敏注意' : '体质档案' }}</text>
               </view>
               <view class="status-capsule record">
                 <text class="cap-icon">❤️</text>
-                <text class="cap-text">健康档完善</text>
+                <text class="cap-text">查看详情 ›</text>
               </view>
             </view>
           </view>
@@ -183,21 +228,24 @@
     <view class="recent-visits-section">
       <view class="section-title-row">
         <text class="section-title">近期门诊健康动态</text>
-        <text class="more-link" @tap="navTo('/pages/record/detail')">查看全部病历 ›</text>
+        <text class="more-link" @tap="navTo(recentRecord ? '/pages/record/detail?id=' + recentRecord.id : '/pages/record/detail')">查看详情 ›</text>
       </view>
 
-      <view class="recent-visit-card" @tap="navTo('/pages/record/detail')">
+      <view v-if="recentRecord" class="recent-visit-card" @tap="navTo('/pages/record/detail?id=' + recentRecord.id)">
         <view class="card-head-row">
-          <text class="date-chip">2026-11-21 门诊初诊</text>
+          <text class="date-chip">{{ recentRecord.visitDate }} 门诊记录</text>
           <text class="status-chip completed">✓ 已归档</text>
         </view>
         <view class="visit-summary-text">
-          <text class="diag-bold">诊断：急性胃肠炎</text>
-          <text class="doc-sign">主治兽医：李明 · 1号内科诊室</text>
+          <text class="diag-bold">诊断：{{ recentRecord.diagnosis || '已接诊归档' }}</text>
+          <text class="doc-sign">主诉：{{ recentRecord.chiefComplaint || '常规门诊' }}</text>
         </view>
-        <view class="presc-summary-tags">
-          <text class="mini-tag">💊 速诺片 x1</text>
-          <text class="mini-tag">🔬 全血细胞CBC</text>
+      </view>
+
+      <view v-else class="recent-visit-card">
+        <view class="visit-summary-text">
+          <text class="diag-bold">{{ isLoggedIn ? '暂无门诊病历归档记录' : '登录后可查看爱宠门诊病历与化验报告' }}</text>
+          <text class="doc-sign">每次完成接诊并归档后将在此展示摘要</text>
         </view>
       </view>
     </view>
@@ -205,49 +253,134 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
+import { useUserStore } from '../../store/user'
+import * as appointmentApi from '../../api/appointment'
+import * as billApi from '../../api/bill'
+import * as queueApi from '../../api/queue'
+import * as notificationApi from '../../api/notification'
+import * as recordApi from '../../api/record'
 
-const unreadCount = ref(1)
+const userStore = useUserStore()
+const isLoggedIn = computed(() => !!userStore.token)
+const unreadCount = ref(0)
+const activeVisit = ref(null)
+const recentRecord = ref(null)
 
-// 进行中的就诊单 (动态登机牌)
-const activeVisit = ref({
-  status: 'CALLING', // 'BOOKED' | 'WAITING' | 'CALLING' | 'PENDING_PAY' | 'PAID'
-  deptName: '小动物全科内科',
-  roomName: '1号诊室',
-  ticketNumber: 'A003',
-  petName: '奥利奥',
-  doctorName: '李明',
-  aheadCount: 2,
-  totalAmount: 268.0,
-  appointCode: 'AP202611210012',
-  timeSlot: '09:30-10:00'
+const petList = computed(() => {
+  return (userStore.petList || []).map(p => ({
+    id: p.id,
+    name: p.name,
+    species: p.species === 'cat' || p.species === '猫' ? '猫' : (p.species === 'dog' || p.species === '犬' ? '犬' : (p.species || '宠物')),
+    breed: p.breed || '宠物档案',
+    gender: p.gender === 2 || p.gender === '母' ? '母' : '公',
+    neutered: p.isNeutered === 1 || p.isNeutered === true,
+    age: p.birthDate || '已建档',
+    weight: p.weight ?? '--',
+    allergyHistory: p.allergyHistory || ''
+  }))
 })
 
-// 多宠健康护照数据
-const petList = ref([
-  {
-    id: 1,
-    name: '奥利奥',
-    species: '猫',
-    breed: '布偶猫',
-    gender: '公',
-    neutered: false,
-    age: '1岁6月',
-    humanAge: 20,
-    weight: 4.20
-  },
-  {
-    id: 2,
-    name: '皮皮',
-    species: '犬',
-    breed: '柯基犬',
-    gender: '公',
-    neutered: true,
-    age: '3岁2月',
-    humanAge: 28,
-    weight: 11.40
+async function loadHomeData() {
+  if (!userStore.token) {
+    unreadCount.value = 0
+    activeVisit.value = null
+    recentRecord.value = null
+    return
   }
-])
+
+  const [petsRes, unreadRes, queueRes, apptRes, billRes, recRes] = await Promise.allSettled([
+    userStore.fetchPets(),
+    notificationApi.getUnreadCount(),
+    queueApi.getMyQueueTickets(),
+    appointmentApi.getMyAppointments({ pageNum: 1, pageSize: 5 }),
+    billApi.getMyBills({ payStatus: 0, pageNum: 1, pageSize: 1 }),
+    recordApi.getMyRecords({ pageNum: 1, pageSize: 1 })
+  ])
+
+  if (unreadRes.status === 'fulfilled') {
+    unreadCount.value = Number(unreadRes.value?.count ?? unreadRes.value ?? 0)
+  }
+
+  const tickets = queueRes.status === 'fulfilled'
+    ? (Array.isArray(queueRes.value) ? queueRes.value : (queueRes.value?.records || []))
+    : []
+  const unpaidBills = billRes.status === 'fulfilled'
+    ? (billRes.value?.records || (Array.isArray(billRes.value) ? billRes.value : []))
+    : []
+  const appointments = apptRes.status === 'fulfilled'
+    ? (apptRes.value?.records || (Array.isArray(apptRes.value) ? apptRes.value : []))
+    : []
+
+  if (unpaidBills.length > 0) {
+    const b = unpaidBills[0]
+    activeVisit.value = {
+      status: 'PENDING_PAY',
+      deptName: '门诊账单结算',
+      roomName: b.billNo || b.billNumber || `账单#${b.id}`,
+      doctorName: b.doctorName || '接诊兽医',
+      totalAmount: Number(b.totalAmount || b.actualAmount || 0),
+      billId: b.id
+    }
+  } else if (tickets.length > 0) {
+    const t = tickets[0]
+    activeVisit.value = {
+      status: t.status === 'CALLING' || t.status === 1 ? 'CALLING' : 'WAITING',
+      deptName: t.deptName || '候诊排队中',
+      roomName: t.roomNo || '门诊诊室',
+      ticketNumber: t.ticketNo || t.ticketNumber || '--',
+      petName: t.petName || '待诊宠物',
+      doctorName: t.doctorName || '接诊兽医',
+      aheadCount: t.aheadCount ?? Math.max(0, (t.sequenceNo || 1) - 1)
+    }
+  } else if (appointments.length > 0) {
+    const a = appointments.find(x => x.status === 'BOOKED' || x.status === 0 || x.status === 'CHECKED_IN') || appointments[0]
+    if (a && (a.status === 'BOOKED' || a.status === 0)) {
+      activeVisit.value = {
+        status: 'BOOKED',
+        appointId: a.id,
+        deptName: a.deptName || '门诊预约',
+        roomName: a.doctorName || '预约诊室',
+        appointCode: a.appointNo || a.appointCode || `AP${a.id}`,
+        appointDate: a.appointDate || '',
+        timeSlot: a.timeSlot || ''
+      }
+    } else {
+      activeVisit.value = null
+    }
+  } else {
+    activeVisit.value = null
+  }
+
+  const recs = recRes.status === 'fulfilled'
+    ? (recRes.value?.records || (Array.isArray(recRes.value) ? recRes.value : []))
+    : []
+  if (recs.length > 0) {
+    const r = recs[0]
+    recentRecord.value = {
+      id: r.id,
+      visitDate: (r.createTime || '').split(' ')[0] || '近期就诊',
+      diagnosis: r.diagnosis || '已接诊归档',
+      chiefComplaint: r.chiefComplaint || ''
+    }
+  } else {
+    recentRecord.value = null
+  }
+}
+
+onMounted(() => {
+  loadHomeData()
+})
+
+onShow(() => {
+  loadHomeData()
+})
+
+onPullDownRefresh(async () => {
+  await loadHomeData()
+  uni.stopPullDownRefresh()
+})
 
 const getBoardingStatusLabel = (status) => {
   if (status === 'CALLING') return '📢 正在呼叫'

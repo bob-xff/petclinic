@@ -142,47 +142,43 @@ import {
   deleteDoctor
 } from '@/api/doctor'
 
-const deptList = ref([
-  { id: 1, name: '1号内科诊室', roomNumber: '101诊室', description: '专业诊治犬猫消化系统、呼吸道感染与常见内科病' },
-  { id: 2, name: '2号外科诊室', roomNumber: '102诊室', description: '外伤创口缝合清创、犬猫微创绝育手术与骨折固定' },
-  { id: 3, name: '3号疫苗绝育室', roomNumber: '103诊室', description: '幼宠核心多联疫苗接种、全生命周期健康评估与驱虫' }
-])
-
-const doctorList = ref([
-  { id: 1, name: '赵建华', title: '主治兽医师', deptId: 1, deptName: '1号内科诊室', consultFee: 50.0, specialty: '擅长猫慢性胃肠炎、胰腺炎、老年犬心肾综合征', status: 1 },
-  { id: 2, name: '钱学森', title: '主任兽医师', deptId: 2, deptName: '2号外科诊室', consultFee: 80.0, specialty: '擅长小动物软组织微创手术、四肢长骨骨折内固定', status: 1 },
-  { id: 3, name: '孙思怡', title: '执业兽医师', deptId: 3, deptName: '3号疫苗绝育室', consultFee: 30.0, specialty: '擅长幼龄幼宠母源抗体检测、核心免疫程序规划', status: 1 }
-])
+const deptList = ref([])
+const doctorList = ref([])
+const loadError = ref('')
 
 const loadData = async () => {
+  loadError.value = ''
   try {
-    const depts = await listDepartments().catch(() => null)
-    if (depts && Array.isArray(depts) && depts.length > 0) {
+    const depts = await listDepartments()
+    if (Array.isArray(depts)) {
       deptList.value = depts.map(d => ({
         id: d.id,
         name: d.deptName || d.name,
-        roomNumber: d.roomNumber || `${d.id}01诊室`,
+        roomNumber: d.roomNumber || d.roomNo || `${d.id}01诊室`,
         description: d.description || ''
       }))
     }
-  } catch (e) {}
+  } catch (e) {
+    loadError.value = e?.message || '加载科室列表失败'
+    ElMessage.error(loadError.value)
+  }
 
   try {
-    const docs = await listDoctors({ pageNum: 1, pageSize: 50 }).catch(() => null)
-    const records = docs?.records || (Array.isArray(docs) ? docs : null)
-    if (records && records.length > 0) {
-      doctorList.value = records.map(d => ({
-        id: d.id,
-        name: d.realName || d.name,
-        title: d.title || '主治兽医师',
-        deptId: d.deptId,
-        deptName: d.deptName || (deptList.value.find(dp => dp.id === d.deptId)?.name || '门诊科室'),
-        consultFee: d.consultationFee || d.consultFee || 50.0,
-        specialty: d.specialty || '全科诊疗',
-        status: d.status ?? 1
-      }))
-    }
-  } catch (e) {}
+    const docs = await listDoctors({ pageNum: 1, pageSize: 50 })
+    const records = docs?.records || (Array.isArray(docs) ? docs : [])
+    doctorList.value = records.map(d => ({
+      id: d.id,
+      name: d.realName || d.name,
+      title: d.title || '主治兽医师',
+      deptId: d.deptId,
+      deptName: d.deptName || (deptList.value.find(dp => dp.id === d.deptId)?.name || '门诊科室'),
+      consultFee: d.consultationFee ?? d.consultFee ?? 30.0,
+      specialty: d.specialty || '全科诊疗',
+      status: d.status ?? 1
+    }))
+  } catch (e) {
+    ElMessage.error(e?.message || '加载兽医师列表失败')
+  }
 }
 
 onMounted(() => {

@@ -64,8 +64,10 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { onPullDownRefresh } from '@dcloudio/uni-app'
+import { useUserStore } from '../../store/user'
 import * as notificationApi from '../../api/notification'
 
+const userStore = useUserStore()
 const currentTab = ref('all')
 
 const tabs = [
@@ -76,44 +78,7 @@ const tabs = [
   { key: 'system', name: '系统公告' }
 ]
 
-const messages = ref([
-  {
-    id: 1,
-    type: 'vaccine',
-    title: '爱宠疫苗即将到期提醒',
-    content: '您的爱宠【奥利奥】的「猫三联核心疫苗 (第二针强化)」将于 7 天后到期 (2026-11-23)，请合理安排预约接种时间。',
-    createTime: '今天 09:30',
-    isRead: false,
-    linkUrl: '/pages/vaccine/list'
-  },
-  {
-    id: 2,
-    type: 'appointment',
-    title: '门诊预约挂号成功通知',
-    content: '您已成功预约【李主任】2026-11-18 09:30~10:00 的门诊号源。请在预约时段前 30 分钟内到达诊所前台扫码签到。',
-    createTime: '昨天 15:40',
-    isRead: false,
-    linkUrl: '/pages/appointment/detail?id=1001'
-  },
-  {
-    id: 3,
-    type: 'queue',
-    title: '诊室呼叫过号提醒',
-    content: '【系统提示】就诊号 A003 呼叫2次未到，已为您顺延2位等候。如需重新排队请联系前台护士站。',
-    createTime: '前天 11:20',
-    isRead: true,
-    linkUrl: '/pages/queue/progress'
-  },
-  {
-    id: 4,
-    type: 'system',
-    title: '小萌宠门诊秋冬季驱虫特惠公告',
-    content: '即日起至本月底，全院进口内外同驱滴剂享 85 折优惠，完成疫苗体检即赠爱宠定制健康档案袋。',
-    createTime: '2026-11-12',
-    isRead: true,
-    linkUrl: ''
-  }
-])
+const messages = ref([])
 
 const unreadCount = computed(() => messages.value.filter(m => !m.isRead).length)
 
@@ -132,13 +97,31 @@ onPullDownRefresh(async () => {
 })
 
 async function loadMessages() {
+  if (!userStore.token) {
+    messages.value = []
+    return
+  }
   try {
-    const res = await notificationApi.getNotifications()
-    if (res && res.records && res.records.length > 0) {
-      messages.value = res.records
-    }
+    const res = await notificationApi.getNotifications({ pageNum: 1, pageSize: 30 })
+    const records = res?.records || (Array.isArray(res) ? res : [])
+    messages.value = records.map(m => ({
+      id: m.id,
+      type: String(m.type || 'system').toLowerCase().includes('vaccine')
+        ? 'vaccine'
+        : String(m.type || '').toLowerCase().includes('appoint')
+          ? 'appointment'
+          : String(m.type || '').toLowerCase().includes('queue')
+            ? 'queue'
+            : 'system',
+      title: m.title || '门诊通知',
+      content: m.content || '',
+      createTime: m.createTime || '--',
+      isRead: m.isRead === 1 || m.isRead === true,
+      linkUrl: m.linkUrl || ''
+    }))
   } catch (e) {
-    // ignore
+    uni.showToast({ title: e?.message || '获取通知列表失败', icon: 'none' })
+    messages.value = []
   }
 }
 
@@ -162,16 +145,31 @@ function getTypeText(type) {
   }
 }
 
-function handleMessageClick(msg) {
-  msg.isRead = true
+async function handleMessageClick(msg) {
+  if (!msg.isRead && msg.id) {
+    try {
+      await notificationApi.markAsRead(msg.id)
+      msg.isRead = true
+    } catch (e) {
+      console.warn('标记已读失败:', e)
+    }
+  }
   if (msg.linkUrl) {
     uni.navigateTo({ url: msg.linkUrl })
   }
 }
 
-function handleMarkAllRead() {
-  messages.value.forEach(m => m.isRead = true)
-  uni.showToast({ title: '已全部标为已读', icon: 'success' })
+async function handleMarkAllRead() {
+  if (!userStore.token) {
+    return uni.navigateTo({ url: '/pages/login/login' })
+  }
+  try {
+    await notificationApi.markAllAsRead()
+    messages.value.forEach(m => { m.isRead = true })
+    uni.showToast({ title: '已全部标为已读', icon: 'success' })
+  } catch (e) {
+    uni.showToast({ title: e?.message || '标记已读失败', icon: 'none' })
+  }
 }
 </script>
 

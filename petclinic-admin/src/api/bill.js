@@ -22,6 +22,14 @@ export function getBillById(id) {
   })
 }
 
+// 查询账单条目明细列表
+export function getBillItems(id) {
+  return request({
+    url: `/bills/${id}/items`,
+    method: 'get'
+  })
+}
+
 // 根据就诊 ID 获取关联账单
 export function getBillByVisitId(visitId) {
   return request({

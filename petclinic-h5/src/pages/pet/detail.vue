@@ -1,5 +1,9 @@
 <template>
   <view class="pet-detail-page safe-bottom">
+    <view v-if="!pet" class="card" style="padding: 60rpx 32rpx; text-align: center;">
+      <text style="display:block; font-size: 30rpx; font-weight: 600; color: #334155;">{{ loadError || '未找到对应宠物档案' }}</text>
+    </view>
+    <template v-else>
     <!-- 顶部宠物档案头部 -->
     <view class="pet-hero">
       <view class="hero-main">
@@ -116,15 +120,15 @@
         </view>
         <view class="info-row">
           <text class="label">建档时间</text>
-          <text class="val">2026-01-15</text>
+          <text class="val">{{ pet.createTime || '--' }}</text>
         </view>
         <view class="info-row">
-          <text class="label">就诊总次数</text>
-          <text class="val highlight">3 次</text>
+          <text class="label">就诊动态记录</text>
+          <text class="val highlight">{{ visitCount }} 次</text>
         </view>
         <view class="info-row">
-          <text class="label">已接种疫苗</text>
-          <text class="val highlight">4 剂次</text>
+          <text class="label">疫苗接种记录</text>
+          <text class="val highlight">{{ vaccineCount }} 剂次</text>
         </view>
       </view>
     </view>
@@ -135,11 +139,12 @@
         为 {{ pet.name }} 预约门诊挂号
       </button>
     </view>
+    </template>
   </view>
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { useUserStore } from '../../store/user'
 import RecordTimeline from '../../components/RecordTimeline.vue'
@@ -148,69 +153,13 @@ import * as petApi from '../../api/pet'
 const userStore = useUserStore()
 const petId = ref(null)
 const currentTab = ref('weight')
+const pet = ref(null)
+const weightLogs = ref([])
+const timelineRecords = ref([])
+const loadError = ref('')
 
-const pet = ref({
-  id: 101,
-  name: '奥利奥 (Oreo)',
-  species: 'cat',
-  breed: '英国短毛猫 (蓝白)',
-  gender: '公',
-  age: '1岁3个月',
-  birthDate: '2025-08-10',
-  weight: 4.35,
-  isNeutered: 1,
-  allergyHistory: '对阿莫西林过敏，禁止开立此类抗生素',
-  chipNo: '900215003482109',
-  color: '蓝白双色、白手套'
-})
-
-const weightLogs = ref([
-  { date: '2026-03-10', weight: 3.2, source: '首次建档测重' },
-  { date: '2026-05-18', weight: 3.65, source: '疫苗门诊称重' },
-  { date: '2026-08-20', weight: 4.05, source: '微创绝育术前称重' },
-  { date: '2026-10-15', weight: 4.20, source: '常规健康体检' },
-  { date: '2026-11-15', weight: 4.35, source: '肠胃炎门诊称重' }
-])
-
-const timelineRecords = ref([
-  {
-    id: 501,
-    type: 'visit',
-    date: '2026-11-15',
-    title: '急性轻度肠胃炎接诊',
-    doctorName: '李主任',
-    weight: 4.35,
-    summary: '精神稍差，主诉呕吐2次。触诊腹部略敏感，处方保护肠胃粘膜用药及补液。',
-    recordId: 501
-  },
-  {
-    id: 402,
-    type: 'deworm',
-    date: '2026-10-10',
-    title: '体内外一体化驱虫',
-    doctorName: '王医生',
-    weight: 4.20,
-    summary: '使用大宠爱外滴，完成本季度预防性驱虫。'
-  },
-  {
-    id: 301,
-    type: 'vaccine',
-    date: '2026-05-18',
-    title: '猫三联核心疫苗 (第二针强化)',
-    doctorName: '王医生',
-    weight: 3.65,
-    summary: '接种硕腾妙三多，批号: V20260408，留观30分钟无过敏反应。'
-  },
-  {
-    id: 201,
-    type: 'exam',
-    date: '2026-03-10',
-    title: '幼猫全套健康筛查 (便检+血常规)',
-    doctorName: '李主任',
-    weight: 3.2,
-    summary: '便检未见寄生虫虫卵，白细胞及红细胞指标均在健康正常参考区间。'
-  }
-])
+const visitCount = computed(() => timelineRecords.value.filter(t => t.type === 'visit').length)
+const vaccineCount = computed(() => timelineRecords.value.filter(t => t.type === 'vaccine').length)
 
 onLoad((options) => {
   if (options && options.id) {
@@ -219,16 +168,56 @@ onLoad((options) => {
 })
 
 onMounted(async () => {
-  if (petId.value) {
-    try {
-      const res = await petApi.getPetDetail(petId.value)
-      if (res) pet.value = { ...pet.value, ...res }
-    } catch (e) {
-      console.warn('获取宠物详情失败，使用演示数据:', e)
+  if (!userStore.token) {
+    loadError.value = '请先登录宠主账号查看宠物档案'
+    return
+  }
+  try {
+    let targetId = petId.value
+    if (!targetId) {
+      if (userStore.petList.length === 0) {
+        await userStore.fetchPets().catch(() => [])
+      }
+      targetId = userStore.currentPet?.id || userStore.petList[0]?.id
     }
+    if (!targetId) {
+      loadError.value = '暂无宠物档案，请先在宠物列表添加爱宠'
+      return
+    }
+    const [detail, timeline] = await Promise.all([
+      petApi.getPetDetail(targetId),
+      petApi.getPetWeightHistory(targetId).catch(() => [])
+    ])
+    if (detail) {
+      pet.value = {
+        ...detail,
+        species: detail.species === '猫' || detail.species === 'cat' ? 'cat' : 'dog',
+        gender: detail.gender === 2 || detail.gender === '母' ? '母' : '公'
+      }
+    }
+    const items = Array.isArray(timeline) ? timeline : (timeline?.records || [])
+    timelineRecords.value = items.map((t, idx) => ({
+      id: t.id || idx + 1,
+      type: t.type || (t.vaccineName ? 'vaccine' : 'visit'),
+      date: t.date || t.createTime || '--',
+      title: t.title || t.diagnosis || t.vaccineName || '门诊记录',
+      doctorName: t.doctorName || '接诊兽医',
+      weight: t.weight,
+      summary: t.summary || t.chiefComplaint || t.advice || '',
+      recordId: t.recordId || t.id
+    }))
+    const weights = timelineRecords.value
+      .filter(t => t.weight && !isNaN(Number(t.weight)))
+      .map(t => ({ date: String(t.date).slice(0, 10), weight: Number(t.weight), source: t.title }))
+    if (weights.length === 0 && pet.value?.weight) {
+      weights.push({ date: String(pet.value.createTime || '当前建档').slice(0, 10), weight: Number(pet.value.weight), source: '建档体重' })
+    }
+    weightLogs.value = weights
+  } catch (e) {
+    loadError.value = e?.message || '获取宠物档案详情失败'
+    uni.showToast({ title: loadError.value, icon: 'none' })
   }
 
-  // 延迟绘制 Canvas 图表以确保 DOM 就绪
   nextTick(() => {
     drawWeightChart()
   })
@@ -246,6 +235,7 @@ watch(currentTab, (val) => {
  * 原生 HTML5 / uni-app Canvas 绘制体重折线图
  */
 function drawWeightChart() {
+  if (!weightLogs.value || weightLogs.value.length === 0) return
   const ctx = uni.createCanvasContext('weightCanvas')
   const width = 340
   const height = 180
@@ -263,7 +253,6 @@ function drawWeightChart() {
 
   ctx.clearRect(0, 0, width, height)
 
-  // 绘制水平背景网格线
   ctx.setStrokeStyle('#F0F0F0')
   ctx.setLineWidth(1)
   for (let i = 0; i <= 3; i++) {
@@ -273,45 +262,44 @@ function drawWeightChart() {
     ctx.lineTo(width - paddingRight, y)
     ctx.stroke()
 
-    // 刻度文字
     const val = (maxW - ((maxW - minW) / 3) * i).toFixed(1)
     ctx.setFontSize(10)
     ctx.setFillStyle('#8C8C8C')
     ctx.fillText(`${val}k`, 6, y + 3)
   }
 
-  // 计算各数据点坐标
+  const count = weightLogs.value.length
   const points = weightLogs.value.map((w, idx) => {
-    const x = paddingLeft + (plotWidth / (weightLogs.value.length - 1)) * idx
-    const y = paddingTop + plotHeight - ((w.weight - minW) / (maxW - minW)) * plotHeight
-    return { x, y, weight: w.weight, date: w.date.slice(5) }
+    const x = count === 1
+      ? paddingLeft + plotWidth / 2
+      : paddingLeft + (plotWidth / (count - 1)) * idx
+    const y = paddingTop + plotHeight - ((w.weight - minW) / Math.max(0.1, maxW - minW)) * plotHeight
+    return { x, y, weight: w.weight, date: String(w.date).slice(5) }
   })
 
-  // 绘制渐变填充区域 (如果支持)
-  ctx.beginPath()
-  ctx.moveTo(points[0].x, points[0].y)
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i].x, points[i].y)
-  }
-  ctx.lineTo(points[points.length - 1].x, paddingTop + plotHeight)
-  ctx.lineTo(points[0].x, paddingTop + plotHeight)
-  ctx.closePath()
-  ctx.setFillStyle('rgba(255, 154, 60, 0.15)')
-  ctx.fill()
+  if (points.length > 1) {
+    ctx.beginPath()
+    ctx.moveTo(points[0].x, points[0].y)
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y)
+    }
+    ctx.lineTo(points[points.length - 1].x, paddingTop + plotHeight)
+    ctx.lineTo(points[0].x, paddingTop + plotHeight)
+    ctx.closePath()
+    ctx.setFillStyle('rgba(255, 154, 60, 0.15)')
+    ctx.fill()
 
-  // 绘制主折线
-  ctx.beginPath()
-  ctx.moveTo(points[0].x, points[0].y)
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i].x, points[i].y)
+    ctx.beginPath()
+    ctx.moveTo(points[0].x, points[0].y)
+    for (let i = 1; i < points.length; i++) {
+      ctx.lineTo(points[i].x, points[i].y)
+    }
+    ctx.setStrokeStyle('#FF9A3C')
+    ctx.setLineWidth(3)
+    ctx.stroke()
   }
-  ctx.setStrokeStyle('#FF9A3C')
-  ctx.setLineWidth(3)
-  ctx.stroke()
 
-  // 绘制数据点与数值标签
   points.forEach((p) => {
-    // 外圆
     ctx.beginPath()
     ctx.arc(p.x, p.y, 4, 0, Math.PI * 2)
     ctx.setFillStyle('#FFFFFF')
@@ -320,12 +308,10 @@ function drawWeightChart() {
     ctx.setLineWidth(2)
     ctx.stroke()
 
-    // 数值文字
     ctx.setFontSize(10)
     ctx.setFillStyle('#E68225')
     ctx.fillText(`${p.weight}kg`, p.x - 14, p.y - 8)
 
-    // X轴日期文字
     ctx.setFontSize(9)
     ctx.setFillStyle('#8C8C8C')
     ctx.fillText(p.date, p.x - 10, paddingTop + plotHeight + 16)

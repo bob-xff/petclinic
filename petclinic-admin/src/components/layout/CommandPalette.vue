@@ -75,8 +75,7 @@ const allActions = [
   { id: 'screen', title: '公共候诊叫号大屏', desc: '独立全屏展示 3 诊室叫号动态与隐私脱敏', icon: '📺', path: '/screen', badge: '大屏中心' },
   { id: 'admin-dash', title: '院长经营数据看板', desc: '门诊量、营收趋势、科室占比与医生效能', icon: '📊', path: '/admin/dashboard', badge: '院长管理' },
   { id: 'schedule', title: '医生出诊排班管理', desc: '周视图排班矩阵与 30 分钟号源切片配置', icon: '📅', path: '/admin/schedule', badge: '运营中台' },
-  { id: 'sample-pet-1', title: '周小敏 · 爱宠 咪咪 (蓝猫)', desc: '手机 13800000006 · 今日挂号 A001', icon: '🐱', path: '/consultation?visitId=1', badge: '在诊患者' },
-  { id: 'sample-pet-2', title: '李建国 · 爱宠 可可 (金毛)', desc: '手机 13800138001 · 候诊票 A002', icon: '🐕', path: '/checkin?code=AP20261117002', badge: '候诊中' }
+  { id: 'customers', title: '客户与宠物档案管理', desc: '查询宠主联系方式、宠物档案与爽约记录', icon: '🐾', path: '/customers', badge: '公共台账' }
 ]
 
 const filteredActions = computed(() => {

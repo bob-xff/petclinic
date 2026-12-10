@@ -138,7 +138,9 @@
           <el-upload
             class="report-uploader"
             action="#"
-            :auto-upload="false"
+            :http-request="handleUploadImage"
+            :file-list="uploadedFiles"
+            :limit="1"
             list-type="picture-card"
           >
             <el-icon><Plus /></el-icon>
@@ -170,7 +172,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh, Plus } from '@element-plus/icons-vue'
-import { listExamOrders, fillExamReport } from '@/api/exam'
+import { listExamOrders, fillExamReport, uploadExamImage } from '@/api/exam'
 import { ElMessage } from 'element-plus'
 
 const loading = ref(false)
@@ -179,44 +181,23 @@ const filterForm = reactive({
   keyword: ''
 })
 
-const examList = ref([
-  {
-    id: 1,
-    orderNumber: 'EX20261117001',
-    itemName: '全血细胞分析五分类 (血常规)',
-    petName: '可可',
-    species: '犬',
-    breed: '金毛犬',
-    ownerName: '李建国',
-    doctorName: '张医生',
-    status: 1,
-    createTime: '2026-11-17 09:35'
-  },
-  {
-    id: 2,
-    orderNumber: 'EX20261117002',
-    itemName: '全腹部彩色多普勒超声检查',
-    petName: '咪咪',
-    species: '猫',
-    breed: '英短猫',
-    ownerName: '赵小雅',
-    doctorName: '王医生',
-    status: 2,
-    createTime: '2026-11-17 10:00'
-  }
-])
+const examList = ref([])
 
 const showReportDrawer = ref(false)
 const savingReport = ref(false)
 const currentExam = ref(null)
 const reportConclusion = ref('')
+const uploadedFiles = ref([])
+const reportImageUrl = ref('')
 
-const indicatorList = ref([
-  { name: '白细胞计数 (WBC)', unit: '10^9/L', refRange: '6.0 - 17.0', val: '21.5', min: 6.0, max: 17.0, abnormal: 'HIGH' },
-  { name: '红细胞计数 (RBC)', unit: '10^12/L', refRange: '5.5 - 8.5', val: '6.8', min: 5.5, max: 8.5, abnormal: 'NORMAL' },
-  { name: '血小板计数 (PLT)', unit: '10^9/L', refRange: '175 - 500', val: '220', min: 175, max: 500, abnormal: 'NORMAL' },
-  { name: 'C反应蛋白 (CRP)', unit: 'mg/L', refRange: '0 - 10', val: '35', min: 0, max: 10, abnormal: 'HIGH' }
-])
+const defaultIndicatorTemplates = () => [
+  { name: '白细胞计数 (WBC)', unit: '10^9/L', refRange: '6.0 - 17.0', val: '', min: 6.0, max: 17.0, abnormal: '' },
+  { name: '红细胞计数 (RBC)', unit: '10^12/L', refRange: '5.5 - 8.5', val: '', min: 5.5, max: 8.5, abnormal: '' },
+  { name: '血小板计数 (PLT)', unit: '10^9/L', refRange: '175 - 500', val: '', min: 175, max: 500, abnormal: '' },
+  { name: 'C反应蛋白 (CRP)', unit: 'mg/L', refRange: '0 - 10', val: '', min: 0, max: 10, abnormal: '' }
+]
+
+const indicatorList = ref(defaultIndicatorTemplates())
 
 const judgeAbnormal = (row) => {
   const num = parseFloat(row.val)
@@ -236,10 +217,11 @@ const judgeAbnormal = (row) => {
 const fetchExamList = async () => {
   loading.value = true
   try {
-    const res = await listExamOrders(filterForm).catch(() => null)
-    if (res && res.records) {
-      examList.value = res.records
-    }
+    const res = await listExamOrders(filterForm)
+    examList.value = res?.records || (Array.isArray(res) ? res : [])
+  } catch (e) {
+    ElMessage.error(e?.message || '加载检验检查单失败')
+    examList.value = []
   } finally {
     loading.value = false
   }
@@ -268,9 +250,26 @@ const getExamStatusLabel = (status) => {
   return status || '待回填'
 }
 
+const handleUploadImage = async ({ file, onSuccess, onError }) => {
+  try {
+    const url = await uploadExamImage(file)
+    reportImageUrl.value = url
+    ElMessage.success('报告影像上传成功')
+    onSuccess(url)
+  } catch (e) {
+    ElMessage.error(e?.message || '上传检验影像失败')
+    onError(e)
+  }
+}
+
 const openReportDrawer = (exam) => {
   currentExam.value = exam
-  reportConclusion.value = isReported(exam.status) ? (exam.resultSummary || '白细胞及CRP升高，炎症反应明显。') : ''
+  reportConclusion.value = isReported(exam.status) ? (exam.resultSummary || exam.reportResult || '') : ''
+  reportImageUrl.value = exam.reportImgUrl || ''
+  uploadedFiles.value = reportImageUrl.value ? [{ name: '检验报告图', url: reportImageUrl.value }] : []
+  indicatorList.value = Array.isArray(exam.indicators) && exam.indicators.length > 0
+    ? exam.indicators
+    : defaultIndicatorTemplates()
   showReportDrawer.value = true
 }
 
@@ -285,14 +284,16 @@ const submitReport = async () => {
       examOrderId: currentExam.value.id,
       resultSummary: reportConclusion.value.trim(),
       conclusion: reportConclusion.value.trim(),
+      reportImgUrl: reportImageUrl.value || undefined,
       indicators: indicatorList.value
     })
     currentExam.value.status = 'REPORTED'
     currentExam.value.resultSummary = reportConclusion.value.trim()
     ElMessage.success('检验报告已成功发布！宠物主移动端与兽医端即刻可见')
     showReportDrawer.value = false
+    await fetchExamList()
   } catch (e) {
-    console.error('提交检验报告失败:', e)
+    ElMessage.error(e?.message || '提交检验报告失败')
   } finally {
     savingReport.value = false
   }

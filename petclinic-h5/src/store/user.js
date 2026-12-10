@@ -69,53 +69,31 @@ export const useUserStore = defineStore('user', {
     },
 
     /**
-     * 拉取当前宠主名下宠物
+     * 拉取当前宠主名下宠物（绝不注入虚假演示宠物数据）
      */
     async fetchPets() {
-      if (!this.token) return []
+      if (!this.token) {
+        this.petList = []
+        this.currentPet = null
+        return []
+      }
       try {
         const list = await petApi.getMyPets()
-        this.petList = Array.isArray(list) ? list : (list?.records || [])
-        if (this.petList.length > 0 && !this.currentPet) {
-          this.currentPet = this.petList[0]
+        const normalized = Array.isArray(list) ? list : (list?.records || [])
+        this.petList = normalized
+        if (normalized.length > 0) {
+          if (!this.currentPet || !normalized.some(p => p.id === this.currentPet.id)) {
+            this.currentPet = normalized[0]
+          }
+        } else {
+          this.currentPet = null
         }
         return this.petList
       } catch (err) {
-        console.warn('[UserStore] 拉取宠物失败，注入默认演示宠物档案:', err)
-        // 演示保底数据
-        const mockPets = [
-          {
-            id: 101,
-            name: '奥利奥 (Oreo)',
-            species: 'cat',
-            breed: '英国短毛猫 (蓝白)',
-            gender: '公',
-            age: '1岁3个月',
-            birthDate: '2025-08-10',
-            weight: 4.35,
-            isNeutered: 1,
-            allergyHistory: '对阿莫西林过敏',
-            avatar: '🐱'
-          },
-          {
-            id: 102,
-            name: '旺财 (Lucky)',
-            species: 'dog',
-            breed: '柴犬',
-            gender: '母',
-            age: '2岁',
-            birthDate: '2024-11-05',
-            weight: 9.8,
-            isNeutered: 1,
-            allergyHistory: '无已知过敏',
-            avatar: '🐶'
-          }
-        ]
-        this.petList = mockPets
-        if (!this.currentPet) {
-          this.currentPet = mockPets[0]
-        }
-        return mockPets
+        console.warn('[UserStore] 拉取宠物档案失败:', err)
+        this.petList = []
+        this.currentPet = null
+        throw err
       }
     },
 

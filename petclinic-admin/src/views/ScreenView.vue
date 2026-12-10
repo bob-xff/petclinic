@@ -150,8 +150,10 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import BrandLogo from '@/components/medipaw/BrandLogo.vue'
+import { getScreenQueueData } from '@/api/queue'
+import queueWs from '@/utils/websocket'
 
-const isOnline = ref(true)
+const isOnline = ref(false)
 const voiceEnabled = ref(true)
 const isFullscreen = ref(false)
 
@@ -168,64 +170,77 @@ const updateTime = () => {
 
 let timer = null
 
-// 隐私脱敏方法 (严禁泄露宠主全名、电话或病情)
+// 隐私脱敏方法 (严禁在公共大屏泄露宠主全名、电话或病情)
 const maskPetName = (name) => {
   if (!name) return '爱宠'
+  if (name.includes('*')) return name
   if (name.length <= 1) return name + '*'
   return name[0] + '*'
 }
 
-// 3 诊室大屏数据
-const clinicRooms = ref([
-  {
-    id: 1,
-    name: '1号内科诊室',
-    doctor: '李明 主治医师',
-    currentPatient: {
-      ticket: 'A003',
-      name: '豆豆',
-      species: '犬',
-      isCalling: true
-    },
-    waitingList: [
-      { ticket: 'A004', name: '奶糖', species: '猫' },
-      { ticket: 'A005', name: '招财', species: '犬' },
-      { ticket: 'A006', name: '布丁', species: '猫' },
-      { ticket: 'A007', name: '旺仔', species: '犬' }
-    ]
-  },
-  {
-    id: 2,
-    name: '2号外科诊室',
-    doctor: '王芳 副主任医师',
-    currentPatient: {
-      ticket: 'B001',
-      name: '可可',
-      species: '犬',
-      isCalling: false
-    },
-    waitingList: [
-      { ticket: 'B002', name: '皮皮', species: '犬' },
-      { ticket: 'B003', name: '大白', species: '犬' }
-    ]
-  },
-  {
-    id: 3,
-    name: '3号疫苗绝育室',
-    doctor: '陈晨 主治兽医',
-    currentPatient: null,
-    waitingList: [
-      { ticket: 'C001', name: '团子', species: '猫' },
-      { ticket: 'C002', name: '煤球', species: '猫' }
-    ]
-  }
-])
-
+// 3 诊室实时大屏数据（完全由真实后端驱动）
+const clinicRooms = ref([])
 // 过号患者脱敏名单
-const passedList = ref([
-  { ticket: 'A001', name: '球球' },
-  { ticket: 'B000', name: '皮皮' }
-])
+const passedList = ref([])
+const unsubList = []
+
+const loadScreenData = async () => {
+  try {
+    const data = await getScreenQueueData()
+    if (!data) return
+    const rooms = (Array.isArray(data.consultingRooms) ? data.consultingRooms : []).map((cr, idx) => {
+      const hasTicket = cr.ticketNo && cr.ticketNo !== '--'
+      return {
+        id: cr.deptId || idx + 1,
+        name: cr.deptName || `${cr.roomNo || ''} 诊室`,
+        doctor: cr.doctorName || '待排班兽医',
+        currentPatient: hasTicket
+          ? {
+              ticket: cr.ticketNo,
+              name: cr.maskedPetName || '爱宠',
+              species: cr.petSpecies || '门诊',
+              isCalling: (cr.callCount || 1) >= 1
+            }
+          : null,
+        waitingList: []
+      }
+    })
+
+    if (Array.isArray(data.waitingList)) {
+      data.waitingList.forEach((w) => {
+        const room =
+          rooms.find((r) => (w.deptId && r.id === w.deptId) || (w.deptName && r.name === w.deptName)) ||
+          rooms[0]
+        if (room) {
+          room.waitingList.push({
+            ticket: w.ticketNo || w.ticketNumber,
+            name: w.maskedPetName || '爱宠',
+            species: w.petSpecies || '门诊'
+          })
+        }
+      })
+    }
+
+    clinicRooms.value = rooms
+    passedList.value = (Array.isArray(data.passedList) ? data.passedList : []).map((p) => ({
+      ticket: p.ticketNo || p.ticketNumber,
+      name: p.maskedPetName || '爱宠'
+    }))
+  } catch (err) {
+    console.warn('[ScreenView] 获取大屏队列数据失败:', err?.message || err)
+  }
+}
+
+const announceTicket = (ticket) => {
+  if (!voiceEnabled.value || !ticket || !('speechSynthesis' in window)) return
+  const no = ticket.ticketNumber || ticket.ticketNo || ''
+  const roomName = ticket.roomName || ticket.deptName || '对应诊室'
+  if (!no) return
+  const utterance = new SpeechSynthesisUtterance(`请 ${no} 号到 ${roomName} 就诊`)
+  utterance.lang = 'zh-CN'
+  utterance.rate = 0.95
+  window.speechSynthesis.speak(utterance)
+}
 
 // 语音播报
 const toggleVoice = () => {
@@ -248,10 +263,27 @@ const toggleFullscreen = () => {
 onMounted(() => {
   updateTime()
   timer = setInterval(updateTime, 1000)
+
+  queueWs.onStatusChange((status) => {
+    isOnline.value = status === 'CONNECTED'
+  })
+  queueWs.connect('/ws/queue', () => {
+    loadScreenData()
+  })
+  unsubList.push(
+    queueWs.subscribe('QUEUE_UPDATE', () => loadScreenData()),
+    queueWs.subscribe('CALL_TICKET', (ticket) => {
+      announceTicket(ticket)
+      loadScreenData()
+    })
+  )
+  loadScreenData()
 })
 
 onUnmounted(() => {
   if (timer) clearInterval(timer)
+  unsubList.forEach((fn) => fn && fn())
+  queueWs.disconnect()
 })
 </script>
 

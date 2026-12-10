@@ -45,7 +45,7 @@
               'unpaid': bill.status === 'UNPAID',
               'paid': bill.status === 'PAID'
             }"
-            @click="selectedBill = bill"
+            @click="selectBill(bill)"
           >
             <div class="bill-card-top">
               <span class="bill-no num-tabular">{{ bill.billNumber }}</span>
@@ -108,47 +108,55 @@
         </div>
 
         <!-- 费用明细分组清单 -->
-        <div class="bill-items-breakdown">
+        <div class="bill-items-breakdown" v-loading="loadingItems">
           <h3>📋 费用组成明细清单 (先诊后付)</h3>
 
           <!-- 分组 1: 门诊挂号诊金 -->
-          <div class="item-group-card">
+          <div class="item-group-card" v-if="regItems.length > 0">
             <div class="group-title">
               <span>🩺 门诊挂号与诊疗费</span>
-              <span class="group-subtotal num-tabular">¥20.00</span>
+              <span class="group-subtotal num-tabular">¥{{ regAmount.toFixed(2) }}</span>
             </div>
-            <div class="group-row">
-              <span>副主任医师专家门诊接诊费 (1号内科诊室)</span>
-              <span class="price num-tabular">¥20.00</span>
+            <div class="group-row" v-for="item in regItems" :key="item.id">
+              <span>{{ item.itemName }}</span>
+              <span class="price num-tabular">¥{{ Number(item.itemAmount || 0).toFixed(2) }}</span>
             </div>
           </div>
 
           <!-- 分组 2: 药品处方费用 -->
-          <div class="item-group-card">
+          <div class="item-group-card" v-if="drugItems.length > 0">
             <div class="group-title">
               <span>💊 电子处方药品明细 (药房发药)</span>
               <span class="group-subtotal num-tabular">¥{{ drugAmount.toFixed(2) }}</span>
             </div>
-            <div class="group-row" v-for="(drug, i) in sampleDrugs" :key="i">
-              <span class="name">{{ drug.name }} ({{ drug.spec }}) x{{ drug.count }}</span>
-              <span class="price num-tabular">¥{{ drug.price.toFixed(2) }}</span>
+            <div class="group-row" v-for="drug in drugItems" :key="drug.id">
+              <div class="exam-name-with-lock">
+                <span class="name">{{ drug.itemName }} x{{ drug.quantity || 1 }}</span>
+                <el-tag v-if="drug.refunded === 1" size="small" type="info">已退费</el-tag>
+                <el-tag v-else-if="drug.refundable === 0" size="small" type="danger" effect="plain">已发药 · 不可退</el-tag>
+              </div>
+              <span class="price num-tabular">¥{{ Number(drug.itemAmount || 0).toFixed(2) }}</span>
             </div>
           </div>
 
-          <!-- 分组 3: 化验与影像检查费用 (已执行锁死退费) -->
-          <div class="item-group-card">
+          <!-- 分组 3: 化验与影像检查费用 -->
+          <div class="item-group-card" v-if="examItems.length > 0">
             <div class="group-title">
               <span>🔬 化验检查申请 (化验室执行)</span>
               <span class="group-subtotal num-tabular">¥{{ examAmount.toFixed(2) }}</span>
             </div>
-            <div class="group-row" v-for="(exam, i) in sampleExams" :key="i">
+            <div class="group-row" v-for="exam in examItems" :key="exam.id">
               <div class="exam-name-with-lock">
-                <span>{{ exam.name }}</span>
-                <el-tag size="small" type="danger" effect="plain" class="non-refundable-tag">已执行 · 锁死不可退</el-tag>
+                <span>{{ exam.itemName }}</span>
+                <el-tag v-if="exam.refunded === 1" size="small" type="info">已退费</el-tag>
+                <el-tag v-else-if="exam.refundable === 0" size="small" type="danger" effect="plain" class="non-refundable-tag">已执行 · 锁死不可退</el-tag>
+                <el-tag v-else size="small" type="success" effect="plain">未执行 · 可退</el-tag>
               </div>
-              <span class="price num-tabular">¥{{ exam.price.toFixed(2) }}</span>
+              <span class="price num-tabular">¥{{ Number(exam.itemAmount || 0).toFixed(2) }}</span>
             </div>
           </div>
+
+          <el-empty v-if="!loadingItems && billItems.length === 0" description="暂无费用明细项" :image-size="60" />
         </div>
 
         <!-- 底部吸底操作与结算条 -->
@@ -204,69 +212,27 @@ import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import PetIdentityChip from '@/components/medipaw/PetIdentityChip.vue'
 import VisitStatusPill from '@/components/medipaw/VisitStatusPill.vue'
-import { listBills, payBill, refundBill } from '@/api/bill'
+import { listBills, getBillItems, payBill, refundBill } from '@/api/bill'
+import { getPrescriptionByVisitId, dispensePrescription } from '@/api/prescription'
 
 const filterKeyword = ref('')
 const filterStatus = ref('')
+const loadingBills = ref(false)
+const loadingItems = ref(false)
 
-const billList = ref([
-  {
-    id: 1,
-    billNumber: 'B202611210001',
-    petName: '咪咪',
-    species: '猫',
-    breed: '英短蓝猫',
-    gender: 2,
-    age: '2岁10月',
-    ownerName: '周小敏',
-    ownerPhone: '13800000006',
-    doctorName: '李明 主治医师',
-    totalAmount: 268.0,
-    status: 'UNPAID',
-    isDispensed: false,
-    createTime: '2026-11-21 10:15'
-  },
-  {
-    id: 2,
-    billNumber: 'B202611210002',
-    petName: '皮皮',
-    species: '犬',
-    breed: '柯基犬',
-    gender: 1,
-    age: '3岁2月',
-    ownerName: '李建国',
-    ownerPhone: '13800138001',
-    doctorName: '王芳 副主任',
-    totalAmount: 188.0,
-    status: 'PAID',
-    isDispensed: false,
-    createTime: '2026-11-21 09:40'
-  },
-  {
-    id: 3,
-    billNumber: 'B202611210003',
-    petName: '乐乐',
-    species: '犬',
-    breed: '金毛寻回犬',
-    gender: 1,
-    age: '4岁',
-    ownerName: '王五',
-    ownerPhone: '13900139004',
-    doctorName: '李明 主治医师',
-    totalAmount: 340.0,
-    status: 'PAID',
-    isDispensed: true,
-    createTime: '2026-11-21 08:50'
-  }
-])
-
-const selectedBill = ref(billList.value[0])
+const billList = ref([])
+const selectedBill = ref(null)
+const billItems = ref([])
 
 const filteredBills = computed(() => {
   return billList.value.filter(b => {
     const matchStatus = !filterStatus.value || b.status === filterStatus.value
     const kw = filterKeyword.value.toLowerCase().trim()
-    const matchKw = !kw || b.billNumber.toLowerCase().includes(kw) || b.petName.includes(kw) || b.ownerName.includes(kw)
+    const matchKw =
+      !kw ||
+      (b.billNumber || '').toLowerCase().includes(kw) ||
+      (b.petName || '').toLowerCase().includes(kw) ||
+      (b.ownerName || '').toLowerCase().includes(kw)
     return matchStatus && matchKw
   })
 })
@@ -275,92 +241,158 @@ const pendingCount = computed(() => {
   return billList.value.filter(b => b.status === 'UNPAID').length
 })
 
-const drugAmount = ref(108.0)
-const examAmount = ref(140.0)
+const regItems = computed(() => billItems.value.filter(i => i.itemType === 'registration'))
+const drugItems = computed(() => billItems.value.filter(i => i.itemType === 'medicine'))
+const examItems = computed(() => billItems.value.filter(i => i.itemType === 'exam'))
 
-const sampleDrugs = [
-  { name: '速诺片 (阿莫西林克拉维酸钾)', spec: '50mg*10片', count: 1, price: 68.0 },
-  { name: '可鲁抗菌眼膏', spec: '5g/支', count: 1, price: 40.0 }
-]
+const regAmount = computed(() => regItems.value.reduce((s, i) => s + Number(i.itemAmount || 0), 0))
+const drugAmount = computed(() => drugItems.value.reduce((s, i) => s + Number(i.itemAmount || 0), 0))
+const examAmount = computed(() => examItems.value.reduce((s, i) => s + Number(i.itemAmount || 0), 0))
+const refundableAmount = computed(() =>
+  billItems.value
+    .filter(i => i.refundable !== 0 && i.refunded !== 1)
+    .reduce((s, i) => s + Number(i.itemAmount || 0), 0)
+)
 
-const sampleExams = [
-  { name: '全血细胞五分类计数 (CBC)', price: 60.0 },
-  { name: '急诊生化6项 (肝肾功能快速评估)', price: 80.0 }
-]
+const mapBillStatus = (r) => {
+  if (r.payStatus === 1) return 'PAID'
+  if (r.payStatus === 2) return 'REFUNDED'
+  if (r.status) return r.status
+  return 'UNPAID'
+}
+
+const loadBillItems = async (billId) => {
+  if (!billId) {
+    billItems.value = []
+    return
+  }
+  loadingItems.value = true
+  try {
+    const items = await getBillItems(billId)
+    billItems.value = Array.isArray(items) ? items : []
+    if (selectedBill.value && selectedBill.value.id === billId && drugItems.value.length > 0) {
+      selectedBill.value.isDispensed = drugItems.value.every(d => d.refundable === 0)
+    }
+  } catch (e) {
+    ElMessage.error(e?.message || '获取账单明细失败')
+    billItems.value = []
+  } finally {
+    loadingItems.value = false
+  }
+}
+
+const selectBill = (bill) => {
+  selectedBill.value = bill
+  loadBillItems(bill?.id)
+}
 
 const handleFilter = () => {
   if (filteredBills.value.length > 0 && !filteredBills.value.find(b => b.id === selectedBill.value?.id)) {
-    selectedBill.value = filteredBills.value[0]
+    selectBill(filteredBills.value[0])
+  } else if (filteredBills.value.length === 0) {
+    selectedBill.value = null
+    billItems.value = []
   }
 }
 
 const fetchBills = async () => {
+  loadingBills.value = true
   try {
-    const res = await listBills({ pageNum: 1, pageSize: 20 })
-    if (res && res.records && res.records.length > 0) {
-      billList.value = res.records.map(r => ({
-        id: r.id,
-        billNumber: r.billNumber || `B20261121000${r.id}`,
-        petName: r.petName || '爱宠',
-        species: r.species || '猫',
-        breed: r.breed || '家养',
-        gender: 1,
-        ownerName: r.ownerName || '宠主',
-        doctorName: r.doctorName || '主治兽医',
-        totalAmount: r.totalAmount || 150.0,
-        status: r.status || 'UNPAID',
-        isDispensed: false,
-        createTime: r.createTime || '2026-11-21 10:00'
-      }))
-      selectedBill.value = billList.value[0]
+    const res = await listBills({ pageNum: 1, pageSize: 30 })
+    const records = res?.records || (Array.isArray(res) ? res : [])
+    billList.value = records.map(r => ({
+      id: r.id,
+      visitId: r.visitId,
+      billNumber: r.billNumber || r.billNo || `B${r.id}`,
+      petName: r.petName || '门诊宠物',
+      species: r.species || '未知',
+      breed: r.breed || '',
+      gender: 1,
+      ownerName: r.ownerName || '宠主',
+      ownerPhone: r.ownerPhone || '',
+      doctorName: r.doctorName || '接诊兽医',
+      totalAmount: Number(r.totalAmount || r.actualAmount || 0),
+      status: mapBillStatus(r),
+      isDispensed: false,
+      createTime: r.createTime || '--'
+    }))
+    if (billList.value.length > 0) {
+      const keep = billList.value.find(b => b.id === selectedBill.value?.id) || billList.value[0]
+      selectBill(keep)
+    } else {
+      selectedBill.value = null
+      billItems.value = []
     }
   } catch (e) {
-    console.warn('Fallback to mock bills', e)
+    ElMessage.error(e?.message || '加载门诊收费单失败')
+    billList.value = []
+    selectedBill.value = null
+    billItems.value = []
+  } finally {
+    loadingBills.value = false
   }
 }
 
 // 支付账单
 const handlePayBill = (bill) => {
   ElMessageBox.confirm(
-    `确认收取账单 ${bill.billNumber} 款项 ¥${bill.totalAmount.toFixed(2)}？完成后将自动解锁药房发药。`,
+    `确认收取账单 ${bill.billNumber} 款项 ¥${Number(bill.totalAmount || 0).toFixed(2)}？完成后将自动解锁药房发药。`,
     '收取款项确认',
     { confirmButtonText: '确认收款', cancelButtonText: '取消', type: 'success' }
   ).then(async () => {
     try {
       await payBill(bill.id, { billId: bill.id, payChannel: 'WECHAT' })
-      bill.status = 'PAID'
       ElMessage.success('✓ 收款成功！已解锁药房发药与检验凭单。')
+      await fetchBills()
     } catch (e) {
-      console.error('收款失败:', e)
+      ElMessage.error(e?.message || '收款处理失败')
     }
   }).catch(() => {})
 }
 
 // 药房发药
-const handleDispenseDrug = () => {
-  if (selectedBill.value) {
+const handleDispenseDrug = async () => {
+  if (!selectedBill.value?.visitId) {
+    ElMessage.warning('该账单未关联就诊记录，无法定位处方')
+    return
+  }
+  try {
+    const presList = await getPrescriptionByVisitId(selectedBill.value.visitId)
+    const prescriptions = Array.isArray(presList) ? presList : (presList ? [presList] : [])
+    const target = prescriptions.find(p => p && p.id && p.dispenseStatus !== 1)
+    if (!target) {
+      ElMessage.info('该就诊单暂无待发药处方')
+      return
+    }
+    await dispensePrescription(target.id)
     selectedBill.value.isDispensed = true
-    ElMessage.success('✓ 药房发药完成！已核扣药品库存。')
+    ElMessage.success('✓ 药房发药完成！已锁定已发药品退费权限。')
+    await loadBillItems(selectedBill.value.id)
+  } catch (e) {
+    ElMessage.error(e?.message || '药房发药出库失败')
   }
 }
 
 // 退费
 const handleRefundBill = () => {
+  const maxRefund = refundableAmount.value
   ElMessageBox.confirm(
-    `确认退费该账单？已执行检验检查 ¥${examAmount.value.toFixed(2)} 无法退款，将退还未发药品费 ¥${drugAmount.value.toFixed(2)}。`,
+    maxRefund > 0
+      ? `确认办理退费吗？已执行/已发药项目锁死不可退，当前可退未执行项目金额 ¥${maxRefund.toFixed(2)}。`
+      : '当前账单项目已执行或已发药，后端将校验退费资格，是否继续提交退费检查？',
     '退费审核确认',
-    { confirmButtonText: '确认退费', cancelButtonText: '取消', type: 'warning' }
+    { confirmButtonText: '确认提交', cancelButtonText: '取消', type: 'warning' }
   ).then(async () => {
     try {
       await refundBill(selectedBill.value.id, {
         billId: selectedBill.value.id,
-        refundAmount: drugAmount.value,
-        refundReason: '未发药原路退费'
+        refundAmount: maxRefund > 0 ? maxRefund : selectedBill.value.totalAmount,
+        refundReason: '未发药/未执行项目退费'
       })
-      selectedBill.value.status = 'REFUNDED'
-      ElMessage.success('退款申请已通过并原路返还宠主账户！')
+      ElMessage.success('退款处理完成并已更新账单状态！')
+      await fetchBills()
     } catch (e) {
-      console.error('退费失败:', e)
+      ElMessage.error(e?.message || '退费申请被规则拦截或处理失败')
     }
   }).catch(() => {})
 }

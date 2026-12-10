@@ -1,5 +1,6 @@
 package com.petclinic;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petclinic.entity.ClinicAppointment;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -28,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles({"local", "test"})
 public class ClinicSecurityAndWorkflowTest {
 
     @Autowired
@@ -182,10 +185,14 @@ public class ClinicSecurityAndWorkflowTest {
         String nurseToken = loginAndGetToken("nurse01", "123456");
         String docToken = loginAndGetToken("doc_internal", "123456");
 
-        // 创建当前可立即签到的排班时段 (开始时间设在当前时间 + 10 分钟)
-        LocalDate today = LocalDate.now();
-        LocalDateTime soon = LocalDateTime.now().plusMinutes(10);
+        // 创建当前可立即签到的排班时段 (开始时间设在当前时间 + 14 分钟，避免跨午夜错日或与并行用例冲突)
+        LocalDateTime soon = LocalDateTime.now().plusMinutes(14);
+        LocalDate today = soon.toLocalDate();
         String slot = soon.format(DateTimeFormatter.ofPattern("HH:mm"));
+        scheduleMapper.delete(new LambdaQueryWrapper<ClinicSchedule>()
+                .eq(ClinicSchedule::getDoctorId, 1L)
+                .eq(ClinicSchedule::getWorkDate, today)
+                .eq(ClinicSchedule::getTimeSlot, slot));
         ClinicSchedule schedule = ClinicSchedule.builder()
                 .doctorId(1L)
                 .deptId(1L)

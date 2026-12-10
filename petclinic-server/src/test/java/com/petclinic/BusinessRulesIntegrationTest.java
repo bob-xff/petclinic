@@ -1,5 +1,6 @@
 package com.petclinic;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.petclinic.common.ErrorCode;
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -34,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles({"local", "test"})
 public class BusinessRulesIntegrationTest {
 
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
@@ -90,6 +93,10 @@ public class BusinessRulesIntegrationTest {
     }
 
     private ClinicSchedule createSchedule(Long doctorId, Long deptId, LocalDate date, String slot, int cap) {
+        scheduleMapper.delete(new LambdaQueryWrapper<ClinicSchedule>()
+                .eq(ClinicSchedule::getDoctorId, doctorId)
+                .eq(ClinicSchedule::getWorkDate, date)
+                .eq(ClinicSchedule::getTimeSlot, slot));
         ClinicSchedule schedule = ClinicSchedule.builder()
                 .doctorId(doctorId)
                 .deptId(deptId)
@@ -351,7 +358,7 @@ public class BusinessRulesIntegrationTest {
         PetInfo pet = createTestPet(1L, "Rule679毛球");
         LocalDate futureDate = LocalDate.now().plusDays(4);
         ClinicSchedule sched = createSchedule(1L, 1L, futureDate, "14:00", 2);
-        Long apptId = bookViaApi(docToken.equals("") ? nurseToken : nurseToken, 1L, pet.getId(), 1L, 1L, sched.getId(), futureDate, "14:00");
+        Long apptId = bookViaApi(nurseToken, 1L, pet.getId(), 1L, 1L, sched.getId(), futureDate, "14:00");
         ClinicVisit visit = clinicVisitMapper.selectOne(
                 new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ClinicVisit>()
                         .eq(ClinicVisit::getAppointmentId, apptId));

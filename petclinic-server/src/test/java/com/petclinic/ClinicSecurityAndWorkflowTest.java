@@ -14,10 +14,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -466,6 +470,43 @@ public class ClinicSecurityAndWorkflowTest {
                 .path("data").path("records");
         for (JsonNode v : docVisits) {
             assertEquals(1L, v.path("doctorId").asLong());
+        }
+    }
+
+    @Test
+    void testExamImageUploadAndStaticAccess() throws Exception {
+        String ownerToken = loginAndGetToken("owner01", "123456");
+        String nurseToken = loginAndGetToken("nurse01", "123456");
+
+        byte[] pngBytes = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        MockMultipartFile file = new MockMultipartFile("file", "xray.png", "image/png", pngBytes);
+
+        // 宠主不得调用医护影像上传接口
+        mockMvc.perform(multipart("/api/v1/exams/upload")
+                        .file(file)
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isForbidden());
+
+        MvcResult uploadRes = mockMvc.perform(multipart("/api/v1/exams/upload")
+                        .file(file)
+                        .header("Authorization", "Bearer " + nurseToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andReturn();
+
+        String uploadedPath = objectMapper.readTree(uploadRes.getResponse().getContentAsString())
+                .path("data").asText();
+        assertTrue(uploadedPath.startsWith("/uploads/exam-reports/") && uploadedPath.endsWith(".png"));
+
+        Path diskFile = Paths.get("uploads", "exam-reports", Paths.get(uploadedPath).getFileName().toString())
+                .toAbsolutePath().normalize();
+        try {
+            MvcResult imgRes = mockMvc.perform(get(uploadedPath))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            assertArrayEquals(pngBytes, imgRes.getResponse().getContentAsByteArray());
+        } finally {
+            Files.deleteIfExists(diskFile);
         }
     }
 }

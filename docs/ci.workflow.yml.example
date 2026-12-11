@@ -1,0 +1,81 @@
+name: PetClinic CI
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  backend-test:
+    name: Backend Test & Package (Java 17)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: petclinic-server
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: petclinic-server/pom.xml
+
+      - name: Ensure Maven Wrapper is executable
+        run: chmod +x mvnw
+
+      - name: Run unit and integration tests
+        run: ./mvnw test -B
+
+      - name: Package backend JAR
+        run: ./mvnw package -DskipTests -B
+
+  frontend-admin-build:
+    name: PC Admin Build (Vue 3 + Vite)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: petclinic-admin
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: petclinic-admin/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+  frontend-h5-build:
+    name: Mobile H5 Build (Uni-App)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: petclinic-h5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: petclinic-h5/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build H5 production bundle
+        run: npm run build:h5

@@ -8,10 +8,10 @@
         </view>
         <view class="user-info">
           <view class="name-row">
-            <text class="user-name">{{ userStore.userInfo?.realName || '林女士' }}</text>
+            <text class="user-name">{{ userStore.userInfo?.realName || userStore.userInfo?.username || '宠主用户' }}</text>
             <text class="role-badge">认证宠主</text>
           </view>
-          <text class="user-phone">手机号: {{ userStore.userInfo?.phone || '138****8888' }}</text>
+          <text class="user-phone">手机号: {{ maskedPhone }}</text>
 
           <!-- 信用履约状态 (规则2: 爽约2次限约7天) -->
           <view class="credit-pill" :class="{ warning: userStore.missedCount > 0 }">
@@ -26,22 +26,22 @@
       <!-- 快速业务数据指标 -->
       <view class="stats-row">
         <view class="stat-item" @tap="navTo('/pages/pet/list')">
-          <text class="stat-num">{{ userStore.petList.length || 2 }}</text>
+          <text class="stat-num">{{ userStore.petList.length }}</text>
           <text class="stat-label">我的宠物</text>
         </view>
         <view class="divider"></view>
-        <view class="stat-item" @tap="navTo('/pages/appointment/detail?id=1001')">
-          <text class="stat-num">1</text>
-          <text class="stat-label">今日预约</text>
+        <view class="stat-item" @tap="openLatestAppointment">
+          <text class="stat-num">{{ stats.activeApptCount }}</text>
+          <text class="stat-label">近期预约</text>
         </view>
         <view class="divider"></view>
         <view class="stat-item" @tap="navTo('/pages/vaccine/list')">
-          <text class="stat-num">3</text>
+          <text class="stat-num">{{ stats.vaccineCount }}</text>
           <text class="stat-label">疫苗档案</text>
         </view>
         <view class="divider"></view>
         <view class="stat-item" @tap="navTo('/pages/bill/pay')">
-          <text class="stat-num font-price">1</text>
+          <text class="stat-num font-price">{{ stats.unpaidBillCount }}</text>
           <text class="stat-label">待付账单</text>
         </view>
       </view>
@@ -77,7 +77,7 @@
         <text class="menu-arrow">›</text>
       </view>
 
-      <view class="menu-item" @tap="navTo('/pages/record/detail?id=501')">
+      <view class="menu-item" @tap="openLatestRecord">
         <view class="menu-icon-box yellow">📋</view>
         <text class="menu-name">门诊病历与处方明细</text>
         <text class="menu-sub">只读防篡改</text>
@@ -116,19 +116,199 @@
       </view>
     </view>
 
+    <!-- 账号安全与退出 -->
+    <view class="card menu-card">
+      <view class="menu-item" @tap="openPasswordModal">
+        <view class="menu-icon-box blue">🔐</view>
+        <text class="menu-name">修改登录密码</text>
+        <text class="menu-sub">定期更换更安全</text>
+        <text class="menu-arrow">›</text>
+      </view>
+
+      <view class="menu-item" @tap="handleLogoutAll">
+        <view class="menu-icon-box pink">🛡️</view>
+        <text class="menu-name">下线所有设备会话</text>
+        <text class="menu-sub">吊销历史令牌</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
+
     <!-- 退出登录按钮 -->
     <view class="logout-section">
       <button class="btn-logout" @tap="handleLogout">
         退出当前宠主账号
       </button>
     </view>
+
+    <!-- 修改密码弹窗 -->
+    <view v-if="pwdModalVisible" class="pwd-modal-mask" @tap="pwdModalVisible = false">
+      <view class="pwd-modal-card" @tap.stop>
+        <text class="pwd-modal-title">修改登录密码</text>
+        <input v-model="pwdForm.oldPassword" class="pwd-input" :password="true" placeholder="请输入当前密码" />
+        <input v-model="pwdForm.newPassword" class="pwd-input" :password="true" placeholder="请输入新密码（至少 6 位）" />
+        <input v-model="pwdForm.confirmPassword" class="pwd-input" :password="true" placeholder="请再次输入新密码" />
+        <view class="pwd-modal-actions">
+          <button class="btn-cancel" @tap="pwdModalVisible = false">取消</button>
+          <button class="btn-confirm" :disabled="pwdSaving" @tap="submitPasswordChange">
+            {{ pwdSaving ? '提交中...' : '确认修改' }}
+          </button>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
 <script setup>
+import { ref, reactive, computed } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../store/user'
+import { changePassword, getMissedPenaltyStatus } from '../../api/auth'
+import { getMyAppointments } from '../../api/appointment'
+import { getUpcomingVaccines } from '../../api/vaccine'
+import { getMyBills } from '../../api/bill'
+import { getMyRecords } from '../../api/record'
 
 const userStore = useUserStore()
+
+const stats = reactive({
+  activeApptCount: 0,
+  vaccineCount: 0,
+  unpaidBillCount: 0,
+  latestApptId: null,
+  latestRecordId: null
+})
+
+const pwdModalVisible = ref(false)
+const pwdSaving = ref(false)
+const pwdForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
+
+const maskedPhone = computed(() => {
+  const raw = String(userStore.userInfo?.phone || '').trim()
+  if (!raw) return '未绑定手机号'
+  return raw.length >= 7 ? `${raw.slice(0, 3)}****${raw.slice(-4)}` : raw
+})
+
+onShow(async () => {
+  if (!userStore.isLoggedIn) {
+    stats.activeApptCount = 0
+    stats.vaccineCount = 0
+    stats.unpaidBillCount = 0
+    stats.latestApptId = null
+    stats.latestRecordId = null
+    return
+  }
+  await loadSummaryData()
+})
+
+async function loadSummaryData() {
+  const ownerId = userStore.userInfo?.ownerId
+  const tasks = [
+    userStore.fetchPets().catch(() => []),
+    getMyAppointments({ pageNum: 1, pageSize: 20 }).catch(() => null),
+    getUpcomingVaccines().catch(() => null),
+    getMyBills({ pageNum: 1, pageSize: 20 }).catch(() => null),
+    getMyRecords({ pageNum: 1, pageSize: 10 }).catch(() => null)
+  ]
+  if (ownerId) {
+    tasks.push(getMissedPenaltyStatus(ownerId).catch(() => null))
+  }
+
+  const [, apptRes, vaxRes, billRes, recRes, penaltyRes] = await Promise.all(tasks)
+
+  const appts = Array.isArray(apptRes) ? apptRes : (apptRes?.records || [])
+  const activeAppts = appts.filter(a => !['cancelled', 'missed', 'finished', 'completed'].includes(String(a.status || '').toLowerCase()))
+  stats.activeApptCount = activeAppts.length
+  stats.latestApptId = appts[0]?.id || null
+
+  const vaccines = Array.isArray(vaxRes) ? vaxRes : (vaxRes?.records || [])
+  stats.vaccineCount = vaccines.length
+
+  const bills = Array.isArray(billRes) ? billRes : (billRes?.records || [])
+  stats.unpaidBillCount = bills.filter(b => {
+    const s = String(b.payStatus ?? b.status ?? '').toLowerCase()
+    return s === 'unpaid' || s === '0'
+  }).length
+
+  const recs = Array.isArray(recRes) ? recRes : (recRes?.records || [])
+  stats.latestRecordId = recs[0]?.id || null
+
+  if (typeof penaltyRes === 'boolean') {
+    userStore.isLocked = penaltyRes
+  }
+}
+
+function openLatestAppointment() {
+  if (stats.latestApptId) {
+    navTo(`/pages/appointment/detail?id=${stats.latestApptId}`)
+  } else {
+    navTo('/pages/appointment/appointment', true)
+  }
+}
+
+function openLatestRecord() {
+  if (stats.latestRecordId) {
+    navTo(`/pages/record/detail?id=${stats.latestRecordId}`)
+  } else {
+    uni.showToast({ title: '暂无可查阅的电子病历', icon: 'none' })
+  }
+}
+
+function openPasswordModal() {
+  pwdForm.oldPassword = ''
+  pwdForm.newPassword = ''
+  pwdForm.confirmPassword = ''
+  pwdModalVisible.value = true
+}
+
+async function submitPasswordChange() {
+  if (!pwdForm.oldPassword || !pwdForm.newPassword) {
+    uni.showToast({ title: '请填写完整密码信息', icon: 'none' })
+    return
+  }
+  if (pwdForm.newPassword.length < 6) {
+    uni.showToast({ title: '新密码至少需要 6 位', icon: 'none' })
+    return
+  }
+  if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+    uni.showToast({ title: '两次输入的新密码不一致', icon: 'none' })
+    return
+  }
+  pwdSaving.value = true
+  try {
+    await changePassword({
+      oldPassword: pwdForm.oldPassword,
+      newPassword: pwdForm.newPassword
+    })
+    pwdModalVisible.value = false
+    uni.showToast({ title: '密码已修改，请重新登录', icon: 'success' })
+    setTimeout(() => {
+      userStore.logout()
+    }, 600)
+  } catch (err) {
+    uni.showToast({ title: err?.message || '修改密码失败', icon: 'none' })
+  } finally {
+    pwdSaving.value = false
+  }
+}
+
+function handleLogoutAll() {
+  uni.showModal({
+    title: '下线所有设备会话？',
+    content: '确认后将吊销该账号在所有设备上的登录令牌，需要重新登录。',
+    confirmColor: '#FF4D4F',
+    confirmText: '全部下线',
+    cancelText: '取消',
+    success: async (res) => {
+      if (res.confirm) {
+        await userStore.logoutAll()
+      }
+    }
+  })
+}
 
 function navTo(url, isTab = false) {
   if (isTab) {
@@ -378,6 +558,69 @@ function handleLogout() {
     font-size: 28rpx;
     font-weight: 500;
     border-radius: $radius-round;
+  }
+}
+
+.pwd-modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  padding: 32rpx;
+}
+
+.pwd-modal-card {
+  width: 100%;
+  max-width: 600rpx;
+  background: #ffffff;
+  border-radius: $radius-lg;
+  padding: 36rpx 28rpx;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.2);
+
+  .pwd-modal-title {
+    display: block;
+    font-size: 32rpx;
+    font-weight: 700;
+    color: $text-main;
+    margin-bottom: 24rpx;
+  }
+
+  .pwd-input {
+    height: 82rpx;
+    background: #F8FAFC;
+    border: 1rpx solid #E2E8F0;
+    border-radius: $radius-base;
+    padding: 0 24rpx;
+    font-size: 26rpx;
+    margin-bottom: 18rpx;
+  }
+
+  .pwd-modal-actions {
+    display: flex;
+    gap: 16rpx;
+    margin-top: 12rpx;
+
+    .btn-cancel,
+    .btn-confirm {
+      flex: 1;
+      height: 78rpx;
+      line-height: 78rpx;
+      border-radius: $radius-round;
+      font-size: 26rpx;
+    }
+
+    .btn-cancel {
+      background: #F1F5F9;
+      color: $text-secondary;
+    }
+
+    .btn-confirm {
+      background: $primary;
+      color: #ffffff;
+    }
   }
 }
 </style>

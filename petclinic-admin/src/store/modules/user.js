@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { login, logout, getUserInfo } from '@/api/auth'
+import { login, logout, logoutAll, getUserInfo } from '@/api/auth'
 
 export const useUserStore = defineStore('user', {
   state: () => {
@@ -76,6 +76,19 @@ export const useUserStore = defineStore('user', {
       try {
         if (this.token) {
           await logout().catch(() => {})
+        }
+      } finally {
+        this.resetState()
+      }
+    },
+
+    /**
+     * 注销所有设备的活跃登录态
+     */
+    async logoutAll() {
+      try {
+        if (this.token) {
+          await logoutAll().catch(() => {})
         }
       } finally {
         this.resetState()

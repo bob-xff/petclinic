@@ -21,6 +21,14 @@ export function logout() {
   })
 }
 
+// 注销当前账号在所有端的全部会话
+export function logoutAll() {
+  return request({
+    url: '/auth/logout-all',
+    method: 'post'
+  })
+}
+
 // 获取当前登录用户信息与角色权限
 export function getUserInfo() {
   return request({

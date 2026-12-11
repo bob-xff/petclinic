@@ -52,7 +52,32 @@ export const useUserStore = defineStore('user', {
     /**
      * 退出登录
      */
-    logout() {
+    async logout() {
+      if (this.token) {
+        await authApi.logout().catch(() => {})
+      }
+      this.token = ''
+      this.userInfo = null
+      this.petList = []
+      this.currentPet = null
+      this.missedCount = 0
+      this.isLocked = false
+
+      uni.removeStorageSync('petclinic_token')
+      uni.removeStorageSync('petclinic_user')
+
+      uni.reLaunch({
+        url: '/pages/login/login'
+      })
+    },
+
+    /**
+     * 全端注销（使所有设备的令牌全部失效）
+     */
+    async logoutAll() {
+      if (this.token) {
+        await authApi.logoutAll().catch(() => {})
+      }
       this.token = ''
       this.userInfo = null
       this.petList = []

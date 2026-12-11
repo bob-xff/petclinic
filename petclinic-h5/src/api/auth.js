@@ -27,6 +27,28 @@ export function getUserInfo() {
 }
 
 /**
+ * 注销当前登录令牌
+ */
+export function logout() {
+  return request.post('/auth/logout')
+}
+
+/**
+ * 全端下线：吊销当前账号全部历史令牌
+ */
+export function logoutAll() {
+  return request.post('/auth/logout-all')
+}
+
+/**
+ * 修改登录密码（修改成功后旧令牌立即失效）
+ * @param {Object} data { oldPassword, newPassword }
+ */
+export function changePassword(data) {
+  return request.put('/auth/password', data)
+}
+
+/**
  * 更新宠主个人信息
  * @param {Object} data { id, realName, phone, avatar, address }
  */

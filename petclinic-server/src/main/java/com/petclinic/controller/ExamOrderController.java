@@ -92,7 +92,7 @@ public class ExamOrderController {
             throw new BusinessException(ErrorCode.BAD_REQUEST, "不支持的文件格式，仅允许 png/jpg/jpeg/webp/pdf");
         }
         try {
-            Path dir = Paths.get("uploads", "exam-reports");
+            Path dir = Paths.get("uploads", "exam-reports").toAbsolutePath().normalize();
             Files.createDirectories(dir);
             String filename = UUID.randomUUID().toString().replace("-", "") + "." + ext;
             file.transferTo(dir.resolve(filename));

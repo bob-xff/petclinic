@@ -103,7 +103,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import * as echarts from 'echarts'
+import echarts from '@/utils/echarts'
 import VisitStatusPill from '@/components/medipaw/VisitStatusPill.vue'
 
 const props = defineProps({

@@ -228,7 +228,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import * as echarts from 'echarts'
+import echarts from '@/utils/echarts'
 import dayjs from 'dayjs'
 import { Download } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'

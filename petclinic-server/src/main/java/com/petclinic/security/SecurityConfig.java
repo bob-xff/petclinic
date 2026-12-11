@@ -71,7 +71,8 @@ public class SecurityConfig {
                     ).permitAll();
                     // WebSocket 连接端点
                     auth.requestMatchers("/ws/**", "/ws/queue/**").permitAll();
-                    // 静态资源与错误路径
+                    // 已上传检验影像只读读取 (128位随机UUID文件名) 与静态资源
+                    auth.requestMatchers(HttpMethod.GET, "/uploads/**").permitAll();
                     auth.requestMatchers("/error", "/favicon.ico").permitAll();
                     // 仅当 local profile 显式开启 H2 控制台时放行
                     if (h2ConsoleEnabled) {

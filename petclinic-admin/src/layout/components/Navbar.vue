@@ -65,6 +65,12 @@
             <el-dropdown-item command="screen">
               <el-icon><Monitor /></el-icon>打开候诊叫号大屏
             </el-dropdown-item>
+            <el-dropdown-item command="password" divided>
+              <el-icon><Lock /></el-icon>修改登录密码
+            </el-dropdown-item>
+            <el-dropdown-item command="logout-all">
+              <el-icon><CircleClose /></el-icon>下线全部活跃设备
+            </el-dropdown-item>
             <el-dropdown-item command="logout" divided class="text-danger">
               <el-icon><SwitchButton /></el-icon>退出当前登录
             </el-dropdown-item>
@@ -74,13 +80,38 @@
     </div>
 
     <CommandPalette ref="commandPaletteRef" />
+
+    <el-dialog
+      v-model="pwdDialogVisible"
+      title="账号安全 · 修改登录密码"
+      width="420px"
+      append-to-body
+      :close-on-click-modal="false"
+    >
+      <el-form :model="pwdForm" label-width="88px" @submit.prevent>
+        <el-form-item label="当前密码">
+          <el-input v-model="pwdForm.oldPassword" type="password" show-password placeholder="请输入当前密码" />
+        </el-form-item>
+        <el-form-item label="新密码">
+          <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="至少 6 位字符" />
+        </el-form-item>
+        <el-form-item label="确认新密码">
+          <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="pwdDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="pwdSubmitting" @click="submitChangePassword">确认修改并重登</el-button>
+      </template>
+    </el-dialog>
   </header>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
+import { updatePassword } from '@/api/auth'
 import CommandPalette from '@/components/layout/CommandPalette.vue'
 import {
   Fold,
@@ -92,7 +123,9 @@ import {
   SwitchButton,
   FirstAidKit,
   Ticket,
-  DataAnalysis
+  DataAnalysis,
+  Lock,
+  CircleClose
 } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
@@ -113,6 +146,13 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const commandPaletteRef = ref(null)
+const pwdDialogVisible = ref(false)
+const pwdSubmitting = ref(false)
+const pwdForm = reactive({
+  oldPassword: '',
+  newPassword: '',
+  confirmPassword: ''
+})
 
 const currentTitle = computed(() => route.meta?.title || '')
 const currentRole = computed(() => (userStore.role || 'nurse').toLowerCase())
@@ -151,10 +191,60 @@ const openScreen = () => {
   window.open('/screen', '_blank')
 }
 
+const submitChangePassword = async () => {
+  if (!pwdForm.oldPassword || !pwdForm.newPassword) {
+    ElMessage.warning('请完整填写当前密码和新密码')
+    return
+  }
+  if (pwdForm.newPassword.length < 6) {
+    ElMessage.warning('新密码长度至少为 6 位')
+    return
+  }
+  if (pwdForm.newPassword !== pwdForm.confirmPassword) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  pwdSubmitting.value = true
+  try {
+    await updatePassword({
+      oldPassword: pwdForm.oldPassword,
+      newPassword: pwdForm.newPassword
+    })
+    pwdDialogVisible.value = false
+    pwdForm.oldPassword = ''
+    pwdForm.newPassword = ''
+    pwdForm.confirmPassword = ''
+    userStore.resetState()
+    ElMessage.success('密码修改成功，所有历史令牌已失效，请使用新密码登录')
+    router.push('/login')
+  } catch (e) {
+    ElMessage.error(e?.message || '修改密码失败')
+  } finally {
+    pwdSubmitting.value = false
+  }
+}
+
 const handleCommand = (command) => {
   switch (command) {
     case 'screen':
       openScreen()
+      break
+    case 'password':
+      pwdForm.oldPassword = ''
+      pwdForm.newPassword = ''
+      pwdForm.confirmPassword = ''
+      pwdDialogVisible.value = true
+      break
+    case 'logout-all':
+      ElMessageBox.confirm('确认注销该账号在所有浏览器/设备上的登录会话吗？', '全端安全下线', {
+        confirmButtonText: '确认下线',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }).then(async () => {
+        await userStore.logoutAll()
+        ElMessage.success('已吊销全部设备会话，请重新登录')
+        router.push('/login')
+      }).catch(() => {})
       break
     case 'logout':
       ElMessageBox.confirm('确定要退出当前医护登录状态吗？', '安全登出提示', {

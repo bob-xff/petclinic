@@ -163,8 +163,8 @@ petclinic-server/src/main/java/com/petclinic/
   - `>= 1240px`：深海青瓷悬浮圆角侧栏 + 毛玻璃粘性顶栏（含 `Ctrl+K` 检索与切换账号重新认证）；
   - `960px ~ 1239px`（笔记本/高 DPI 缩放）：侧栏自动收折为图标轨，ECharts 看板通过 `ResizeObserver` 自适应重绘；
   - `< 960px`（平板/窄屏）：侧栏自动退场，转为滑出抽屉菜单，所有业务分栏平滑折行。
-- **组件模块化拆分与产物拆包**：将原千行级页面按领域拆分为 `components/checkin/{CheckInVerifyBar, CheckInRoomColumn}` 与 `components/consultation/{ConsultationVitalsBar, ConsultationQueueSidebar, ConsultationSoapForm, ConsultationOrderPanel}`；`vite.config.js` 禁用伪造 HTTP 200 的代理报错兜底，并按 `vendor-vue` / `vendor-element` / `vendor-echarts` 分离打包体积。
-- **环境配置与演示隔离**：登录页移除预填明文密码与离线 `mockUser` 兜底，演示快捷填充按钮严格限制在 `import.meta.env.DEV && VITE_DEMO_SHORTCUTS === 'true'`（`.env.production` 关闭），各业务模块异常不再静默吞错或回填假数据。
+- **组件模块化拆分与按需拆包**：将原千行级页面按领域拆分为 `components/checkin/{CheckInVerifyBar, CheckInRoomColumn}` 与 `components/consultation/{ConsultationVitalsBar, ConsultationQueueSidebar, ConsultationSoapForm, ConsultationOrderPanel}`；`src/utils/echarts.js` 采用 `echarts/core` 树摇按需引入；`vite.config.js` 禁用伪造 HTTP 200 的代理报错兜底，增加 `/uploads` 开发代理并按 `vendor-vue` / `vendor-element` / `vendor-echarts` 分离打包体积。
+- **环境配置、安全交互与演示隔离**：登录页移除预填明文密码与离线 `mockUser` 兜底，演示快捷填充按钮严格限制在 `import.meta.env.DEV && VITE_DEMO_SHORTCUTS === 'true'`（`.env.production` 关闭）；PC 顶部栏与 H5「我的」页面接入真实「修改登录密码」与「全端下线」入口并移除硬编码占位统计。
 - **动态 RBAC 路由鉴权**：在 `router/index.js` 全局导航守卫中校验 `meta.roles`，未授权跨端访问立即阻断并重定向。
 
 ### 5.2 候诊大屏（流体多屏自适应双通道）
@@ -187,9 +187,11 @@ petclinic-server/src/main/java/com/petclinic/
 3. **方法级 RBAC + SQL 层数据权限下沉**：
    - 控制器层全面挂载 `@PreAuthorize` 角色校验；
    - 持久层通过 Spring AOP `@DataScope` + MyBatis-Plus `DataPermissionInterceptor`（`ClinicDataPermissionHandler`）直接从 JWT 声明提取 `ownerId`/`doctorId` 在 SQL 执行前自动拼接行级隔离条件（涵盖宠主宠物/预约/就诊/账单/病历/处方/检验/疫苗/消息及医生接诊列表），公共脱敏大屏与公开评价通过 `@DataScope(ignore = true)` 显式放行。
-4. **生产环境安全基线守卫（`application-prod.yml` + `ProdProfileSecurityGuard`）**：
+4. **检验影像静态访问与路径规范化（`WebMvcConfig` + `ExamOrderController`）**：
+   - 上传文件写入规范化绝对路径，返回 `/uploads/exam-reports/{uuid}.{ext}`；`WebMvcConfig` 映射本地 `uploads/` 根目录并配合 `SecurityConfig` 对 `GET /uploads/**` 只读放行，Vite 与 Nginx 均已配置 `/uploads` 反向代理。
+5. **生产环境安全基线守卫（`application-prod.yml` + `ProdProfileSecurityGuard`）**：
    - 非 `local`/`test` profile 启动时强制拦截开启 `spring.h2.console.enabled=true` 或空 `CORS_ALLOWED_ORIGINS`，且 `JwtTokenProvider` 强制校验 `JWT_SECRET` 至少 32 字节并禁止降级使用开发测试密钥，服务端错误响应禁止向外输出堆栈信息。
-5. **防 SQL 注入与路径劫持**：采用 MyBatis-Plus Lambda 预编译参数绑定，所有详情路径均限定 `{id:\d+}` 正则。
+6. **防 SQL 注入与路径劫持**：采用 MyBatis-Plus Lambda 预编译参数绑定，所有详情路径均限定 `{id:\d+}` 正则。
 
 ---
 
@@ -209,8 +211,8 @@ petclinic-server/src/main/java/com/petclinic/
 - 公共候诊大屏 (`http://localhost:3000/screen`)：校验无登录大屏标题、语音开关与诊室卡片状态（对应后台当日排班诊室）；
 - PC 医护/管理端 (`http://localhost:3000/`)：分别以 `nurse01`（`/checkin`、`/billing`）、`doc_internal`（`/consultation`）、`admin`（`/admin/dashboard`）登录并验证首屏加载、关键接口 2xx 响应与无前端未捕获异常。
 
-### 7.3 GitHub Actions 持续集成（`.github/workflows/ci.yml`）
-每次向 `main` 或 `dev` 分支推送及发起 PR 时自动并行执行三项作业：
+### 7.3 GitHub Actions 持续集成模板（`docs/ci.workflow.yml.example`）
+考虑到部分本地 Git OAuth Token 未授予 `workflow` 作用域时无法推送 `.github/workflows/` 目录，CI 定义保存在 `docs/ci.workflow.yml.example`；在 GitHub Web UI 或具备 `workflow` 权限的环境下复制为 `.github/workflows/ci.yml` 后，向 `main` 或 `dev` 分支推送及发起 PR 时将自动并行执行三项作业：
 1. `backend-test`：Temurin JDK 17 下执行 `./mvnw test -B` 与 `./mvnw package -DskipTests -B`；
 2. `frontend-admin-build`：Node 20 下执行 `npm ci && npm run build`（验证 PC 端生产构建无错误）；
 3. `frontend-h5-build`：Node 20 下执行 `npm ci && npm run build:h5`（验证 H5 端生产构建无错误）。

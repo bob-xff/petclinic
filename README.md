@@ -52,18 +52,19 @@ gitGraph
 
 * **1. 流体响应式多端 UI 与组件模块化（MediPaw Aura 设计系统）**：
   * **PC 管理与医护工作台（`petclinic-admin`）**：重构悬浮岛屿式深海青瓷侧栏 + 毛玻璃粘性顶栏 + `clamp()` 流体令牌体系（[responsive.scss](petclinic-admin/src/styles/responsive.scss)），移除锁死视口的 `100vh + overflow: hidden`，实现 `>=1240px` 宽屏、`960px~1239px` 高倍缩放/小屏本自动收折、`<960px` 抽屉式导航无缝适配；`AdminDashboard` 接入 `ResizeObserver` 自适应重绘图表。
-  * **超长单文件组件拆分**：将 `CheckIn.vue` 拆分为 `CheckInVerifyBar` / `CheckInRoomColumn`，将 `Consultation.vue` 拆分为 `ConsultationVitalsBar` / `ConsultationQueueSidebar` / `ConsultationSoapForm` / `ConsultationOrderPanel`，配合 Vite `manualChunks` 拆包构建。
+  * **超长单文件组件拆分与按需打包**：将 `CheckIn.vue` 拆分为 `CheckInVerifyBar` / `CheckInRoomColumn`，将 `Consultation.vue` 拆分为 `ConsultationVitalsBar` / `ConsultationQueueSidebar` / `ConsultationSoapForm` / `ConsultationOrderPanel`；采用 `echarts/core` 按需树摇引入并配合 Vite `manualChunks` 拆分构建产物。
   * **公共候诊大屏（`ScreenView.vue`）**：升级 `clamp()` 流体大字号与多屏栅格重排，为底部温馨关怀跑马灯增加 `.marquee-viewport` 防重叠裁切，支持宽屏与平板展示。
   * **移动端 H5 宠主端（`petclinic-h5`）**：在 `pages.json` 配置 `rpxCalcMaxDeviceWidth: 500`，并在 `App.vue` 构筑桌面/平板自适应居中移动视口容器；重排首页登机牌/健康护照/金刚区宫格与预约流底部悬浮确认条（对齐 `--window-bottom` 防 TabBar 遮挡），兼容 `320px` 超窄手机至桌面浏览器预览。
 * **2. 认证与授权体系纵深加固**：
   * **清除后门与生产环境守卫**：彻底移除旧测试后门逻辑，统一使用 BCrypt 密文核验；强制自注册固定为 `OWNER`；控制器全量挂载 `@PreAuthorize` 与 `SecurityUtils` 权限校验，所有实体详情接口路径正则限定 `{id:\d+}`；新增 `application-prod.yml` 与 `ProdProfileSecurityGuard`，禁止非 `local/test` 环境启用 H2 控制台或空 CORS 配置。
   * **去除前端演示假数据兜底**：清理 PC 端与 H5 端各页面 `catch` 静默假数据与离线 `mockUser` 兜底，清理登录页预填明文密码；演示账号快捷填充按钮严格限制为 `import.meta.env.DEV && VITE_DEMO_SHORTCUTS === 'true'`，生产构建（`.env.production`）自动禁用；侧边栏改用真实注销重登替代前端角色切换。
-  * **混合式 JWT 状态吊销机制（[HybridTokenRevocationService.java](petclinic-server/src/main/java/com/petclinic/security/HybridTokenRevocationService.java)）**：为 JWT 引入 `jti`（UUID）与单调递增毫秒签发时间戳 `iatMs`；支持单令牌注销（`POST /api/v1/auth/logout`）、全端失效（`POST /api/v1/auth/logout-all`）、改密吊销旧令牌（`PUT /api/v1/auth/password`）与管理员强制踢出（`POST /api/v1/auth/users/{userId}/revoke`），默认本地 TTL 黑名单零依赖启动，支持通过 `REDIS_REVOCATION_ENABLED=true` 开启 Redis 分布式同步。
+  * **混合式 JWT 状态吊销机制（[HybridTokenRevocationService.java](petclinic-server/src/main/java/com/petclinic/security/HybridTokenRevocationService.java)）**：为 JWT 引入 `jti`（UUID）与单调递增毫秒签发时间戳 `iatMs`；支持单令牌注销（`POST /api/v1/auth/logout`）、全端失效（`POST /api/v1/auth/logout-all`）、改密吊销旧令牌（`PUT /api/v1/auth/password`）与管理员强制踢出（`POST /api/v1/auth/users/{userId}/revoke`），默认本地 TTL 黑名单零依赖启动，支持通过 `REDIS_REVOCATION_ENABLED=true` 开启 Redis 分布式同步。PC 端顶部栏与 H5「我的」页均已接入「修改登录密码」与「下线所有设备」交互。
+  * **检验影像静态资源映射与权限控制**：新增 `WebMvcConfig` 映射 `/uploads/**` 绝对路径并配合 `SecurityConfig` 只读放行与 Vite `/uploads` 代理，保证检验报告影像在开发与容器环境下可正常上传与回显。
   * **SQL 层数据权限下沉（[ClinicDataPermissionHandler.java](petclinic-server/src/main/java/com/petclinic/security/datascope/ClinicDataPermissionHandler.java)）**：基于 Spring AOP `@DataScope` 与 MyBatis-Plus `DataPermissionInterceptor` 在 SQL 执行层自动注入 `OWNER` 全域行级数据隔离条件及 `DOCTOR` 接诊隔离条件（从 JWT 声明直取 `ownerId`/`doctorId` 避免二次查库递归），并为公共候诊大屏与公开评价标注 `@DataScope(ignore = true)` 豁免。
 * **3. 工程质量治理、CI 流水线与容器化交付**：
-  * 修复预约并发/幂等、退费前检验/发药 live 校验、疫苗新增非空默认回填与 N+1 批量查询性能问题，清理 `petclinic-h5` 冗余目录。
-  * 构建后端集成测试套件（`ClinicSecurityAndWorkflowTest` + `BusinessRulesIntegrationTest` + `DbInitTest`，覆盖 10 大业务规则与安全隔离）以及 Chrome CDP 多端 E2E 测试脚本（`scripts/test_real_e2e.js`）。
-  * 引入 Maven Wrapper（`mvnw` / `mvnw.cmd`）、GitHub Actions CI 工作流（`.github/workflows/ci.yml`）与前后端 + MySQL 8.0 `docker-compose.yml` 容器化部署配置。
+  * 修复预约并发/幂等、退费前检验/发药 live 校验、疫苗新增非空默认回填与 N+1 批量查询性能问题，清理 `petclinic-h5` 冗余目录及「我的」页面硬编码统计占位。
+  * 构建后端集成测试套件（`ClinicSecurityAndWorkflowTest` + `BusinessRulesIntegrationTest` + `DbInitTest`，使用 `application-test.yml` 内存 H2 隔离，覆盖 10 大业务规则、影像上传与安全隔离）以及 Chrome CDP 多端 E2E 测试脚本（`scripts/test_real_e2e.js`）。
+  * 引入 Maven Wrapper（`mvnw` / `mvnw.cmd`）、前后端 + MySQL 8.0 `docker-compose.yml` 容器化部署配置，以及 GitHub Actions CI 工作流模板（[ci.workflow.yml.example](docs/ci.workflow.yml.example)）。
 * **4. 小萌宠门诊业务特色与专业组件**：
   * **色彩与品牌**：定名**「小萌宠门诊 · MediPaw Clinic」**，内置矢量 `<BrandLogo />`、`<PetIdentityChip />`、`<FasStressBadge />`、`<WeightDeltaPill />`、`<PetBodyMap />` 与 `<VisitStatusPill />`；完善零抽屉 SOAP 接诊工作台、空管塔台式签到核销、先诊后付状态锁与 H5 登机牌/健康护照交互。
 
@@ -161,7 +162,13 @@ bin\start-all.bat
 docker compose up -d --build
 ```
 
-### 6.3 访问入口列表
+### 6.3 启用 GitHub Actions CI 流水线（可选）
+
+为避免本地 Git OAuth 凭据因缺少 `workflow` 作用域而无法向远程仓库推送 `.github/workflows/` 目录，CI 工作流配置已以模板形式存放在 [`docs/ci.workflow.yml.example`](docs/ci.workflow.yml.example)（涵盖 `backend-test`、`frontend-admin-build` 与 `frontend-h5-build` 三项作业）。如需在 GitHub 仓库启用自动构建，可通过以下任一安全方式激活：
+1. 在 GitHub 仓库网页端 **Actions -> New workflow** 中将 [`docs/ci.workflow.yml.example`](docs/ci.workflow.yml.example) 内容保存为 `.github/workflows/ci.yml`；
+2. 或在本地使用 SSH / 包含 `workflow` 权限的 PAT 复制该模板至 `.github/workflows/ci.yml` 后推送。
+
+### 6.4 访问入口列表
 
 | 服务 | 端口 | 访问入口 | 说明 |
 |---|---|---|---|

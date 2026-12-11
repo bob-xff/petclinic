@@ -1,9 +1,9 @@
-# 🐾 小萌宠门诊 (MediPaw Clinic) · 项目整体架构与技术深度分析白皮书
+# 🐾 小萌宠门诊 (MediPaw Clinic) · 项目整体架构与技术分析文档
 
-> **版本**：v1.1 Enterprise Stable Edition  
-> **更新时间**：2026-12-03  
+> **版本**：v1.1  
 > **代码仓库**：[https://github.com/bob-xff/petclinic.git](https://github.com/bob-xff/petclinic.git)  
-> **基准分支**：`main`（稳定发布 Tag：`v1.1`，遵循 `dev -> main` 合并准入规范）
+> **分支规范**：`main`（合并准入发布基线） / `dev`（日常研发与 CI 集成主干）  
+> **功能说明**：系统为门诊全流程数字化原型，其中在线缴费环节采用诊所窗口/沙箱模拟结算（`MOCK` 状态流转），未接入外部微信/支付宝实名商户网关。
 
 ---
 
@@ -11,32 +11,32 @@
 1. [系统总体概述与业务定位](#1-系统总体概述与业务定位)
 2. [多端协同全景架构拓扑](#2-多端协同全景架构拓扑)
 3. [核心业务领域模型与闭环铁律](#3-核心业务领域模型与闭环铁律)
-4. [后端企业级核心架构设计](#4-后端企业级核心架构设计)
+4. [后端核心架构与安全工程设计](#4-后端核心架构与安全工程设计)
 5. [前端多端设计体系与工程架构](#5-前端多端设计体系与工程架构)
 6. [接口传输与数据安全纵深防御](#6-接口传输与数据安全纵深防御)
-7. [全自动 CDP 真机测试体系与质量门禁](#7-全自动-cdp-真机测试体系与质量门禁)
-8. [服务部署拓扑与快速运维手册](#8-服务部署拓扑与快速运维手册)
+7. [自动化测试体系、CI 流水线与质量门禁](#7-自动化测试体系ci-流水线与质量门禁)
+8. [服务部署拓扑与容器化运维](#8-服务部署拓扑与容器化运维)
 
 ---
 
 ## 1. 系统总体概述与业务定位
 
 ### 1.1 品牌定位：小萌宠门诊 (MediPaw Clinic)
-「小萌宠门诊 · MediPaw Clinic」是一套面向现代宠物医疗全流程的**企业级多端全链路数字化门诊平台**。
+「小萌宠门诊 · MediPaw Clinic」是一套面向现代宠物医疗全流程的**多端协同全链路数字化门诊系统**。
 - **设计哲学**：*Clinical Precision × Biological Warmth*（医疗严谨性与生物亲和力的统一）。
-- **核心角色三权分立**：
-  1. **前台护士/导医**：分诊核销、现场挂号、排队调度、收费结算与未发药退费。
+- **核心角色分工**：
+  1. **前台护士/导医**：分诊核销、现场挂号、排队调度、收费结算与未发药/未检退费。
   2. **门诊兽医师**：3诊室并行叫号接诊、结构化 SOAP 病历录入、体表病灶标记、处方/化验开立。
-  3. **院长/系统管理**：全院运营驾驶舱（就诊量、科室占比、营收大盘）、排班排号批处理、字典与药品库配置。
-  4. **宠物主（H5移动端）**：预约挂号（7天时段网格）、动态航空登机牌候诊提醒、爱宠多宠数字健康护照本、电子病历与免疫驱虫防护盾。
-  5. **公共候诊大屏（TV大屏）**：1080P 全屏自适应、3诊室并行叫号看板、脱敏语音播报保活。
+  3. **院长/系统管理**：全院运营驾驶舱（就诊量、科室占比、营收统计）、排班排号批处理、字典与药品库配置。
+  4. **宠物主（H5移动端）**：预约挂号（7天时段网格）、动态航空登机牌候诊提醒、爱宠多宠数字健康护照本、电子病历与免疫驱虫记录。
+  5. **公共候诊大屏（大屏看板）**：响应式宽屏自适应、3诊室并行叫号看板、脱敏姓名与语音播报提示。
 
 ```mermaid
 graph TD
     subgraph 客户端表现层
         H5["📱 宠主移动端 (Uni-App H5)<br/>:5173"]
         Admin["💻 PC 医护综合工作台 (Vue 3)<br/>:3000"]
-        Screen["📺 候诊大屏 (1080P 免登录)<br/>:3000/screen"]
+        Screen["📺 候诊大屏 (公共免登录)<br/>:3000/screen"]
     end
 
     subgraph 网关与接口调度层
@@ -87,7 +87,7 @@ graph TD
 | 端类型 | 承载端/技术栈 | 核心职责 | 访问入口 |
 | :--- | :--- | :--- | :--- |
 | **PC 医护工作台** | Vue 3 + Vite + Element Plus + Pinia | 护士分诊、医生接诊 SOAP、收费结账、院长驾驶舱 | `http://localhost:3000` |
-| **候诊呼叫大屏** | Vue 3 独立路由 (免登录/全屏1080P) | 3诊室并行叫号排队看板、脱敏展示、语音播报 | `http://localhost:3000/screen` |
+| **候诊呼叫大屏** | Vue 3 独立路由 (免登录全屏视图) | 3诊室并行叫号排队看板、脱敏展示、语音播报 | `http://localhost:3000/screen` |
 | **移动端 H5 宠主端** | Uni-App (Vue 3 setup) + SCSS + Pinia | 航空登机牌、多宠滑动护照、预约挂号、就医指南 | `http://localhost:5173` |
 | **后端核心服务端** | Spring Boot 3.2 + Spring Security 6 | 业务状态机、JWT 鉴权、排号调度、数据持久化 | `http://localhost:8080/api/v1` |
 
@@ -124,7 +124,7 @@ graph TD
 
 ---
 
-## 4. 后端企业级核心架构设计
+## 4. 后端核心架构与安全工程设计
 
 ### 4.1 目录分层规范
 ```
@@ -141,7 +141,7 @@ petclinic-server/src/main/java/com/petclinic/
 ```
 
 ### 4.2 路由防截胡与 RESTful 兼容性加固
-在企业级 Spring MVC 开发中，若存在模糊详情匹配 `@GetMapping("/{id}")`，客户端请求特定子路径如 `/list`、`/page`、`/available-slots` 时，Spring MVC 的贪婪匹配常将子路径字符串传给 `Long id` 参数，引发 `MethodArgumentTypeMismatchException: For input string: "list"` 500 严重系统异常。
+在 Spring MVC 控制器映射中，若存在模糊详情匹配 `@GetMapping("/{id}")`，客户端请求特定子路径如 `/list`、`/page`、`/available-slots` 时，Spring MVC 的贪婪匹配常将子路径字符串传给 `Long id` 参数，引发 `MethodArgumentTypeMismatchException: For input string: "list"` 500 异常。
 
 **加固方案**：
 1. **类型限定正则化**：在所有实体详情端点均强制挂载数字限定 `@GetMapping("/{id:\\d+}")`、`@PutMapping("/{id:\\d+}")`、`@DeleteMapping("/{id:\\d+}")`。
@@ -160,9 +160,11 @@ petclinic-server/src/main/java/com/petclinic/
 
 ### 5.1 PC 端工作台（Vue 3 + Element Plus + Responsive Shell）
 - **悬浮岛屿式流体布局框架**：采用 `min-height: 100dvh; overflow-x: clip;` 替代旧版固定 `100vh` 锁屏结构，配合 `responsive.scss` 的 `clamp()` 流体令牌实现跨设备平滑适配：
-  - `>= 1240px`：深海青瓷悬浮圆角侧栏 + 毛玻璃粘性顶栏（含 `Ctrl+K` 检索与角色切换胶囊）；
+  - `>= 1240px`：深海青瓷悬浮圆角侧栏 + 毛玻璃粘性顶栏（含 `Ctrl+K` 检索与切换账号重新认证）；
   - `960px ~ 1239px`（笔记本/高 DPI 缩放）：侧栏自动收折为图标轨，ECharts 看板通过 `ResizeObserver` 自适应重绘；
-  - `< 960px`（平板/窄屏）：侧栏自动退场，转为玻璃滑出抽屉菜单，所有业务分栏（接诊三栏/分诊三诊室/收费左右分栏）平滑折行。
+  - `< 960px`（平板/窄屏）：侧栏自动退场，转为滑出抽屉菜单，所有业务分栏平滑折行。
+- **组件模块化拆分与产物拆包**：将原千行级页面按领域拆分为 `components/checkin/{CheckInVerifyBar, CheckInRoomColumn}` 与 `components/consultation/{ConsultationVitalsBar, ConsultationQueueSidebar, ConsultationSoapForm, ConsultationOrderPanel}`；`vite.config.js` 禁用伪造 HTTP 200 的代理报错兜底，并按 `vendor-vue` / `vendor-element` / `vendor-echarts` 分离打包体积。
+- **环境配置与演示隔离**：登录页移除预填明文密码与离线 `mockUser` 兜底，演示快捷填充按钮严格限制在 `import.meta.env.DEV && VITE_DEMO_SHORTCUTS === 'true'`（`.env.production` 关闭），各业务模块异常不再静默吞错或回填假数据。
 - **动态 RBAC 路由鉴权**：在 `router/index.js` 全局导航守卫中校验 `meta.roles`，未授权跨端访问立即阻断并重定向。
 
 ### 5.2 候诊大屏（流体多屏自适应双通道）
@@ -185,57 +187,45 @@ petclinic-server/src/main/java/com/petclinic/
 3. **方法级 RBAC + SQL 层数据权限下沉**：
    - 控制器层全面挂载 `@PreAuthorize` 角色校验；
    - 持久层通过 Spring AOP `@DataScope` + MyBatis-Plus `DataPermissionInterceptor`（`ClinicDataPermissionHandler`）直接从 JWT 声明提取 `ownerId`/`doctorId` 在 SQL 执行前自动拼接行级隔离条件（涵盖宠主宠物/预约/就诊/账单/病历/处方/检验/疫苗/消息及医生接诊列表），公共脱敏大屏与公开评价通过 `@DataScope(ignore = true)` 显式放行。
-4. **防 SQL 注入与路径劫持**：采用 MyBatis-Plus Lambda 预编译参数绑定，所有详情路径均限定 `{id:\d+}` 正则。
+4. **生产环境安全基线守卫（`application-prod.yml` + `ProdProfileSecurityGuard`）**：
+   - 非 `local`/`test` profile 启动时强制拦截开启 `spring.h2.console.enabled=true` 或空 `CORS_ALLOWED_ORIGINS`，且 `JwtTokenProvider` 强制校验 `JWT_SECRET` 至少 32 字节并禁止降级使用开发测试密钥，服务端错误响应禁止向外输出堆栈信息。
+5. **防 SQL 注入与路径劫持**：采用 MyBatis-Plus Lambda 预编译参数绑定，所有详情路径均限定 `{id:\d+}` 正则。
 
 ---
 
-## 7. 全自动 CDP 真机测试体系与质量门禁
+## 7. 自动化测试体系、CI 流水线与质量门禁
 
-为了确保多端在真实浏览器环境下永不出现白屏、模块加载失败与未捕获异常，项目构建了基于 Chrome CDP（Chrome DevTools Protocol）的**全自动化真机端到端测试套件**：
+项目建立「后端集成测试 + Chrome CDP 端到端链路校验 + GitHub Actions CI」三层质量防线：
 
-- **测试脚本位置**：`scripts/test_real_e2e.js`
-- **执行方式**：双击根目录 `bin/test-e2e.bat` 或运行 `node scripts/test_real_e2e.js`。
+### 7.1 后端集成测试（`petclinic-server`）
+通过 Maven Wrapper 运行 `.\mvnw.cmd test`（Linux/CI 使用 `./mvnw test -B`），覆盖：
+- `DbInitTest`：Schema 与初始字典/种子数据加载完整性校验。
+- `ClinicSecurityAndWorkflowTest`：无凭据访问阻断、Token 单点注销与全端注销吊销、跨宠主 SQL `@DataScope` 数据隔离、预约-签到-接诊-收费核心主链路流转。
+- `BusinessRulesIntegrationTest`：覆盖全部 10 项核心业务规则（30 分钟时段容量上限 2 人次、2 小时退改免责与 30 天累计 2 次爽约锁定 7 天、阶梯迟到签到降级与超时作废、3 诊室过号顺延 2 位与 `PENDING_REQUEUE`、一人多宠分号建档、`MedRecord` 归档锁定与补记日志、先诊后付退费拦截——含已支付账单在检验已执行或已发药后严禁退款、排班/字典基础完整性）。
 
-### 测试用例覆盖标准与执行成果：
-```text
-🐾 [MediPaw Test Harness] 启动真机测试环境...
+### 7.2 Chrome CDP 多端 E2E 测试（`scripts/test_real_e2e.js`）
+用于启动真实本地后端与前后端开发服务器后，通过 Chrome DevTools Protocol 自动驱动并截取真实页面响应、校验 API 状态与控制台零未捕获错误，覆盖：
+- 移动 H5 宠主端 (`http://localhost:5173/`)：`owner01` 真实登录后校验首页看板与预约页面；
+- 公共候诊大屏 (`http://localhost:3000/screen`)：校验无登录大屏标题、语音开关与诊室卡片状态（对应后台当日排班诊室）；
+- PC 医护/管理端 (`http://localhost:3000/`)：分别以 `nurse01`（`/checkin`、`/billing`）、`doc_internal`（`/consultation`）、`admin`（`/admin/dashboard`）登录并验证首屏加载、关键接口 2xx 响应与无前端未捕获异常。
 
-🔑 1. 获取各角色 JWT 凭据...
-✓ 医生登录: 赵建华 (内科医生) (Token: 有效)
-✓ 护士登录: 李婷婷 (前台分诊) (Token: 有效)
-✓ 院长登录: 张宏远 (院长) (Token: 有效)
-
-📱 2. 测试移动端 H5 宠主端...
-📺 3. 测试公共候诊大屏...
-👩‍⚕️ 4. 测试 PC 护士工作台...
-👨‍⚕️ 5. 测试 PC 门诊兽医工作台...
-👑 6. 测试 PC 院长管理端驾驶舱...
-
-================== 测试报告汇总 ==================
-[PASS] 移动端 H5 首页 (http://localhost:5173/)
-   Eval: {"title":"小萌宠门诊","textPreview":"小萌宠门诊 🐾 小萌宠门诊 · 旗舰总院...","hasHeader":true,"hasBoardingPass":true,"hasTabBar":true}
-[PASS] 移动端 H5 预约挂号页
-[PASS] 候诊呼叫大屏 (http://localhost:3000/screen)
-   Eval: {"hasTitle":true,"hasVoiceMute":true,"hasRooms":0}
-[PASS] 护士分诊看板 (/checkin)
-[PASS] 护士收费结账 (/billing)
-[PASS] 兽医接诊工作台 (/consultation)
-[PASS] 院长运营驾驶舱 (/admin/dashboard)
-==================================================
-🎉 全部端全角色真机全链路校验 100% 通过！零未捕获异常！
-```
+### 7.3 GitHub Actions 持续集成（`.github/workflows/ci.yml`）
+每次向 `main` 或 `dev` 分支推送及发起 PR 时自动并行执行三项作业：
+1. `backend-test`：Temurin JDK 17 下执行 `./mvnw test -B` 与 `./mvnw package -DskipTests -B`；
+2. `frontend-admin-build`：Node 20 下执行 `npm ci && npm run build`（验证 PC 端生产构建无错误）；
+3. `frontend-h5-build`：Node 20 下执行 `npm ci && npm run build:h5`（验证 H5 端生产构建无错误）。
 
 ---
 
-## 8. 服务部署拓扑与快速运维手册
+## 8. 服务部署拓扑与容器化运维
 
-### 8.1 端口与服务清单
-- **后端服务 (Spring Boot)**：`http://localhost:8080/api/v1`
-- **PC 管理端 (Vite Vue 3)**：`http://localhost:3000`
+### 8.1 开发与容器端口清单
+- **后端服务 (`petclinic-server`)**：`http://localhost:8080/api/v1`（开发模式默认启用 `local` H2；Docker Compose 默认启用 `prod` + MySQL 8.0）
+- **PC 管理端 (`petclinic-admin`)**：`http://localhost:3000`（容器内由 Nginx `:80` 托管静态产物并反向代理 `/api/`、`/ws/`、`/uploads/` 至 `server:8080`）
 - **公共候诊大屏**：`http://localhost:3000/screen`
-- **移动端 H5 (Uni-App Vite)**：`http://localhost:5173`
+- **移动端 H5 (`petclinic-h5`)**：`http://localhost:5173`（容器内由 Nginx `:80` 托管 `dist/build/h5` 静态产物并代理后端接口）
 
-### 8.2 默认测试账号一览（统一密码：`123456`）
+### 8.2 测试账号一览（仅限本地/演示，统一密码：`123456`）
 | 角色 | 登录账号 | 说明 |
 | :--- | :--- | :--- |
 | **门诊兽医师** | `doc_internal` | 内科主治兽医，接诊与开立处方/检查 |
@@ -243,6 +233,6 @@ petclinic-server/src/main/java/com/petclinic/
 | **院长/系统管理**| `admin` | 全院管理，排班与运营数据驾驶舱 |
 | **宠物主 (H5)** | `owner01` | 注册宠主，预约挂号与病历查看 |
 
-### 8.3 一键启动与日常维护
-- **一键全套服务启动**：双击运行根目录下 `bin/start-all.bat`。
-- **一键真机自动化验证**：双击运行根目录下 `bin/test-e2e.bat`。
+### 8.3 本地与 Docker 快速运维
+- **本地一键启动（Windows 开发模式）**：双击运行根目录 `bin/start-all.bat`；前端快捷登录按钮仅在开发环境下开启（生产构建 `.env.production` 已关闭 `VITE_DEMO_SHORTCUTS`）。
+- **Docker Compose 部署**：在根目录参考 `.env.example` 配置强随机 `JWT_SECRET`（>= 32 字节）、`DB_PASSWORD`、`MYSQL_ROOT_PASSWORD` 及 `CORS_ALLOWED_ORIGINS`，执行 `docker compose up -d --build` 拉起 `mysql` + `server` + `admin` + `h5` 四容器服务栈。

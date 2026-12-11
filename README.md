@@ -1,6 +1,6 @@
 # 🐾 小萌宠门诊 · MediPaw Clinic 门诊全流程平台 (v1.1)
 
-> **面向中小型连锁与独立宠物医院的企业级全流程数字化医疗 SaaS 平台**  
+> **面向中小型宠物门诊的多端协同数字化诊疗与运营系统**（注：支付环节当前采用模拟/窗口结算状态流转，未接入第三方微信/支付宝商业网关）  
 > 核心品牌：**小萌宠门诊 · MediPaw Clinic**（设计哲学：**Clinical Precision × Biological Warmth**）  
 > 核心特色：**先诊后付闭环 · 零抽屉心流接诊工作台 · FAS防应激分级 · 空管塔台式签到 · 3 诊室深松石夜色叫号大屏 · 拟物化宠物健康护照与登机牌动态岛 · 严格角色权限隔离**
 
@@ -46,21 +46,24 @@ gitGraph
 
 ## 📝 二、 版本更新历程 (Changelog)
 
-### [v1.1] - 2026-12-03 (流体响应式全端重塑 · 企业级认证吊销与 SQL 数据权限下沉)
+### [v1.1] - 2026-12-03 ~ 2026-12 (流体响应式全端重塑 · 认证吊销、SQL 数据隔离与工程化治理)
 
-在 v1.0 稳定闭环的基础上，v1.1 版本完成了从界面视觉、跨屏布局到认证授权纵深防御的全面企业级升级：
+在 v1.0 稳定闭环的基础上，v1.1 版本完成了从界面视觉、跨屏布局、认证授权纵深防御到工程化与自动化门禁的升级：
 
-* **1. 流体响应式多端 UI 与布局架构升级（MediPaw Aura 设计系统）**：
-  * **PC 管理与医护工作台（`petclinic-admin`）**：重构悬浮岛屿式深海青瓷侧栏 + 毛玻璃粘性顶栏 + `clamp()` 流体令牌体系（[responsive.scss](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-admin/src/styles/responsive.scss)），移除锁死视口的 `100vh + overflow: hidden`，实现 `>=1240px` 宽屏、`960px~1239px` 高倍缩放/小屏本自动收折、`<960px` 抽屉式导航抽屉无缝适配；`AdminDashboard` 接入 `ResizeObserver` 自适应重绘图表，`Consultation` / `CheckIn` / `Billing` / `Login` 全量支持高倍放大与多分辨率安全排版。
-  * **公共候诊大屏（`ScreenView.vue`）**：升级 `clamp()` 流体大字号与多屏栅格重排，为底部温馨关怀跑马灯增加 `.marquee-viewport` 防重叠裁切，支持 720P~4K TV 与平板展示。
+* **1. 流体响应式多端 UI 与组件模块化（MediPaw Aura 设计系统）**：
+  * **PC 管理与医护工作台（`petclinic-admin`）**：重构悬浮岛屿式深海青瓷侧栏 + 毛玻璃粘性顶栏 + `clamp()` 流体令牌体系（[responsive.scss](petclinic-admin/src/styles/responsive.scss)），移除锁死视口的 `100vh + overflow: hidden`，实现 `>=1240px` 宽屏、`960px~1239px` 高倍缩放/小屏本自动收折、`<960px` 抽屉式导航无缝适配；`AdminDashboard` 接入 `ResizeObserver` 自适应重绘图表。
+  * **超长单文件组件拆分**：将 `CheckIn.vue` 拆分为 `CheckInVerifyBar` / `CheckInRoomColumn`，将 `Consultation.vue` 拆分为 `ConsultationVitalsBar` / `ConsultationQueueSidebar` / `ConsultationSoapForm` / `ConsultationOrderPanel`，配合 Vite `manualChunks` 拆包构建。
+  * **公共候诊大屏（`ScreenView.vue`）**：升级 `clamp()` 流体大字号与多屏栅格重排，为底部温馨关怀跑马灯增加 `.marquee-viewport` 防重叠裁切，支持宽屏与平板展示。
   * **移动端 H5 宠主端（`petclinic-h5`）**：在 `pages.json` 配置 `rpxCalcMaxDeviceWidth: 500`，并在 `App.vue` 构筑桌面/平板自适应居中移动视口容器；重排首页登机牌/健康护照/金刚区宫格与预约流底部悬浮确认条（对齐 `--window-bottom` 防 TabBar 遮挡），兼容 `320px` 超窄手机至桌面浏览器预览。
-* **2. 认证与授权体系企业级加固**：
-  * **清除后门与方法级 RBAC**：彻底移除旧测试万能密码逻辑，统一使用 BCrypt 密文核验；强制自注册固定为 `OWNER`；控制器全量挂载 `@PreAuthorize` 与 `SecurityUtils` 权限校验，所有实体详情接口路径正则限定 `{id:\d+}`。
-  * **混合式 JWT 状态吊销机制（[HybridTokenRevocationService.java](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-server/src/main/java/com/petclinic/security/HybridTokenRevocationService.java)）**：为 JWT 引入 `jti`（UUID）与单调递增毫秒签发时间戳 `iatMs`；支持单令牌注销（`POST /api/v1/auth/logout`）、全端失效（`POST /api/v1/auth/logout-all`）、改密吊销旧令牌（`PUT /api/v1/auth/password`）与管理员强制踢出（`POST /api/v1/auth/users/{userId}/revoke`），默认本地 TTL 黑名单零依赖启动，支持通过 `REDIS_REVOCATION_ENABLED=true` 一键开启 Redis 分布式同步。
-  * **SQL 层数据权限下沉（[ClinicDataPermissionHandler.java](file:///c:/Users/hwff/Desktop/web实训项目/petclinic/petclinic-server/src/main/java/com/petclinic/security/datascope/ClinicDataPermissionHandler.java)）**：基于 Spring AOP `@DataScope` 与 MyBatis-Plus `DataPermissionInterceptor` 在 SQL 执行层自动注入 `OWNER` 全域行级数据隔离条件及 `DOCTOR` 接诊隔离条件（从 JWT 声明直取 `ownerId`/`doctorId` 避免二次查库递归），并为公共候诊大屏与公开评价标注 `@DataScope(ignore = true)` 豁免。
-* **3. 工程质量治理与全链路自动化门禁**：
-  * 修复预约并发/幂等与 N+1 批量查询性能问题，完成 `petclinic-h5` 冗余目录清理。
-  * 新增后端安全与业务工作流集成测试（`ClinicSecurityAndWorkflowTest` + `DbInitTest`）以及 Chrome CDP 真机多端 E2E 测试套件（`scripts/test_real_e2e.js`）。
+* **2. 认证与授权体系纵深加固**：
+  * **清除后门与生产环境守卫**：彻底移除旧测试后门逻辑，统一使用 BCrypt 密文核验；强制自注册固定为 `OWNER`；控制器全量挂载 `@PreAuthorize` 与 `SecurityUtils` 权限校验，所有实体详情接口路径正则限定 `{id:\d+}`；新增 `application-prod.yml` 与 `ProdProfileSecurityGuard`，禁止非 `local/test` 环境启用 H2 控制台或空 CORS 配置。
+  * **去除前端演示假数据兜底**：清理 PC 端与 H5 端各页面 `catch` 静默假数据与离线 `mockUser` 兜底，清理登录页预填明文密码；演示账号快捷填充按钮严格限制为 `import.meta.env.DEV && VITE_DEMO_SHORTCUTS === 'true'`，生产构建（`.env.production`）自动禁用；侧边栏改用真实注销重登替代前端角色切换。
+  * **混合式 JWT 状态吊销机制（[HybridTokenRevocationService.java](petclinic-server/src/main/java/com/petclinic/security/HybridTokenRevocationService.java)）**：为 JWT 引入 `jti`（UUID）与单调递增毫秒签发时间戳 `iatMs`；支持单令牌注销（`POST /api/v1/auth/logout`）、全端失效（`POST /api/v1/auth/logout-all`）、改密吊销旧令牌（`PUT /api/v1/auth/password`）与管理员强制踢出（`POST /api/v1/auth/users/{userId}/revoke`），默认本地 TTL 黑名单零依赖启动，支持通过 `REDIS_REVOCATION_ENABLED=true` 开启 Redis 分布式同步。
+  * **SQL 层数据权限下沉（[ClinicDataPermissionHandler.java](petclinic-server/src/main/java/com/petclinic/security/datascope/ClinicDataPermissionHandler.java)）**：基于 Spring AOP `@DataScope` 与 MyBatis-Plus `DataPermissionInterceptor` 在 SQL 执行层自动注入 `OWNER` 全域行级数据隔离条件及 `DOCTOR` 接诊隔离条件（从 JWT 声明直取 `ownerId`/`doctorId` 避免二次查库递归），并为公共候诊大屏与公开评价标注 `@DataScope(ignore = true)` 豁免。
+* **3. 工程质量治理、CI 流水线与容器化交付**：
+  * 修复预约并发/幂等、退费前检验/发药 live 校验、疫苗新增非空默认回填与 N+1 批量查询性能问题，清理 `petclinic-h5` 冗余目录。
+  * 构建后端集成测试套件（`ClinicSecurityAndWorkflowTest` + `BusinessRulesIntegrationTest` + `DbInitTest`，覆盖 10 大业务规则与安全隔离）以及 Chrome CDP 多端 E2E 测试脚本（`scripts/test_real_e2e.js`）。
+  * 引入 Maven Wrapper（`mvnw` / `mvnw.cmd`）、GitHub Actions CI 工作流（`.github/workflows/ci.yml`）与前后端 + MySQL 8.0 `docker-compose.yml` 容器化部署配置。
 * **4. 小萌宠门诊业务特色与专业组件**：
   * **色彩与品牌**：定名**「小萌宠门诊 · MediPaw Clinic」**，内置矢量 `<BrandLogo />`、`<PetIdentityChip />`、`<FasStressBadge />`、`<WeightDeltaPill />`、`<PetBodyMap />` 与 `<VisitStatusPill />`；完善零抽屉 SOAP 接诊工作台、空管塔台式签到核销、先诊后付状态锁与 H5 登机牌/健康护照交互。
 
@@ -73,7 +76,7 @@ gitGraph
   * 加固所有控制器接口与 DDL 约束：支持路径变量正则安全隔离、参数缺失自动回填关联诊次数据、药品处方多别名字段兼容。
 * **PC 医护协同与管理中台 (petclinic-admin)**：
   * **三角色严格隔离**：重构护士（`nurse01`）、兽医（`doc_internal`）、管理员（`admin`）三端工作台，各司其职，彻底杜绝数据越权与隐私泄露。
-  * **精简冗杂**：移除护士端无用置灰入口，替换所有 `【演示】` Mock 假数据，100% 接入真实数据库接口。
+  * **精简冗杂**：移除护士端无用置灰入口，清理早期演示 Mock 数据，接入后端数据库接口。
   * **诊疗工作台**：支持 SOAP 结构化病历采集与历史病历时间轴；药品字典联想开方与自动计价；多选化验检查单开立与指标报告回填。
   * **科室与药品管理**：科室/医生维护与 15 种常用药品目录实现真实增删改查。
 * **实时候诊大屏 (petclinic-screen)**：
@@ -84,7 +87,7 @@ gitGraph
   * 基于 Uni-App + Vue 3 开发，适配移动端自适应排版。
   * 支持多宠建档切换、未来 7 天分时段预约挂号、就诊历史查阅、电子疫苗本推算提醒。
 * **全流程真实验证**：
-  * 编写自动化全流程集成测试脚本，覆盖「护士登录 -> 签到分诊 -> 医生接诊 -> 叫号 -> 电子病历归档 -> 处方开立 -> 化验申请/回填 -> 费用清算 -> 字典维护」，达成 100% 测试通过率。
+  * 编写自动化全流程校验脚本，覆盖「护士登录 -> 签到分诊 -> 医生接诊 -> 叫号 -> 电子病历归档 -> 处方开立 -> 化验申请/回填 -> 费用清算 -> 字典维护」核心业务链路。
 
 ---
 
@@ -121,40 +124,49 @@ gitGraph
 
 ---
 
-## 🧪 五、 统一测试账号清单
+## 🧪 五、 本地演示测试账号清单
 
-所有初始演示账号统一密码均为：**`123456`**（已通过 BCrypt 加密存储并移除旧演示免校验后门）
+以下测试账号仅用于 `local` / 开发环境验证；生产部署前应清理或重置全部初始账号密码。初始密码均为 **`123456`**（后端统一 BCrypt 哈希存储；前端快捷填充按钮仅在开发模式且 `VITE_DEMO_SHORTCUTS=true` 时显示）：
 
 | 端 | 登录账号 | 用户姓名 | 角色代码 | 职责定位 |
 |---|---|---|---|---|
-| **PC 端** | `nurse01` (或快捷点击「前台/护士」) | 李婷婷 (前台分诊) | `NURSE` | 前台签到分诊、大厅叫号、窗口门诊收费 |
-| **PC 端** | `doc_internal` (或快捷点击「门诊兽医」) | 赵建华 (内科医生) | `DOCTOR` | 1号内科诊室主治、病历书写、处方化验开立 |
-| **PC 端** | `admin` (或快捷点击「院长/管理」) | 张宏远 (院长) | `ADMIN` | 医院经营决策、排班、科室与药品维护 |
+| **PC 端** | `nurse01` | 李婷婷 (前台分诊) | `NURSE` | 前台签到分诊、大厅叫号、窗口门诊收费 |
+| **PC 端** | `doc_internal` | 赵建华 (内科医生) | `DOCTOR` | 1号内科诊室主治、病历书写、处方化验开立 |
+| **PC 端** | `admin` | 张宏远 (院长) | `ADMIN` | 医院经营决策、排班、科室与药品维护 |
 | **H5 端** | `owner01` | 周小敏 (宠主) | `OWNER` | 拥有爱宠「咪咪 (英短猫)」与「旺财 (柯基犬)」 |
 
 ---
 
-## 🚀 六、 快速启动与本地访问
+## 🚀 六、 快速启动、测试与容器部署
 
-### 6.1 环境配置与一键启动
+### 6.1 本地开发启动 (`local` + 嵌入式 H2)
 
-首次切换至 MySQL 生产环境或开启跨节点 Redis 令牌吊销同步前，可参考根目录 `.env.example` 配置环境变量（`SPRING_PROFILES_ACTIVE`、`JWT_SECRET`、`REDIS_REVOCATION_ENABLED`、`CORS_ALLOWED_ORIGINS`）；默认 `local` 模式自带嵌入式 H2，**零外部依赖一键启动**：
+首次切换至 MySQL 生产环境 (`prod`) 或开启跨节点 Redis 令牌吊销同步前，可参考根目录 `.env.example` 配置环境变量（`SPRING_PROFILES_ACTIVE`、`JWT_SECRET`、`DB_*`、`REDIS_REVOCATION_ENABLED`、`CORS_ALLOWED_ORIGINS`）；默认 `local` 模式自带嵌入式 H2，支持零外部依赖启动：
 
 ```cmd
 bin\start-all.bat
 ```
 
-或分模块手动启动：
-- **后端**：`cd petclinic-server && mvn spring-boot:run`
-- **PC 管理端**：`cd petclinic-admin && npm run dev`
-- **移动 H5 端**：`cd petclinic-h5 && npm run dev:h5`
+或使用 Maven Wrapper / npm 分模块启动与构建：
+- **后端**：`cd petclinic-server && .\mvnw.cmd spring-boot:run`（Linux/macOS 使用 `./mvnw spring-boot:run`）
+- **后端集成测试**：`cd petclinic-server && .\mvnw.cmd test`（覆盖权限隔离、Token 吊销及 10 大业务规则集成测试）
+- **PC 管理端**：`cd petclinic-admin && npm run dev` / 生产构建 `npm run build`
+- **移动 H5 端**：`cd petclinic-h5 && npm run dev:h5` / 生产构建 `npm run build:h5`
 
-### 6.2 访问入口列表
+### 6.2 Docker Compose 一键编排 (`prod` + MySQL 8.0 + Nginx)
 
-| 服务 | 端口 | 本地访问入口 | 状态 |
+生产前建议在根目录创建 `.env`（覆盖强随机 `JWT_SECRET` >= 32 字节、高强度 `DB_PASSWORD` / `MYSQL_ROOT_PASSWORD` 及 `CORS_ALLOWED_ORIGINS`），然后启动四容器栈（`mysql` + `server` + `admin` + `h5`）：
+
+```bash
+docker compose up -d --build
+```
+
+### 6.3 访问入口列表
+
+| 服务 | 端口 | 访问入口 | 说明 |
 |---|---|---|---|
-| **Spring Boot 后端 API** | `8080` | `http://localhost:8080/api/v1` | 🟢 运行中 |
-| **PC 医护与管理端** | `3000` | `http://localhost:3000/` | 🟢 运行中 |
-| **公共候诊大屏** | `3000` | `http://localhost:3000/screen` | 🟢 运行中 |
-| **H5 移动宠主端** | `5173` | `http://localhost:5173/` | 🟢 运行中 |
-| **H2 Database Console** | `8080` | `http://localhost:8080/h2-console` | 🟢 运行中 (JDBC: `jdbc:h2:file:./data/petclinic_db`) |
+| **Spring Boot 后端 API** | `8080` | `http://localhost:8080/api/v1` | 核心 REST 与 STOMP 服务 |
+| **PC 医护与管理端** | `3000` | `http://localhost:3000/` | 医护工作台与管理后台 |
+| **公共候诊大屏** | `3000` | `http://localhost:3000/screen` | 免登录候诊看板 |
+| **H5 移动宠主端** | `5173` | `http://localhost:5173/` | 宠主移动端 H5 |
+| **H2 Database Console** | `8080` | `http://localhost:8080/h2-console` | 仅 `local` 环境启用（JDBC: `jdbc:h2:file:./data/petclinic_db`）；`prod` 环境由 `ProdProfileSecurityGuard` 强制禁止 |

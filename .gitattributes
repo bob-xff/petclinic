@@ -1,0 +1,6 @@
+# Enforce consistent line endings across Windows and Linux/Docker environments
+* text=auto
+petclinic-server/mvnw text eol=lf
+*.sh text eol=lf
+petclinic-server/mvnw.cmd text eol=crlf
+*.bat text eol=crlf

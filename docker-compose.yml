@@ -1,0 +1,70 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: petclinic-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-petclinic}
+      MYSQL_USER: ${DB_USERNAME:-petclinic}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-petclinic_change_me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-petclinic_root_change_me}
+      TZ: Asia/Shanghai
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docs/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-petclinic_root_change_me}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build:
+      context: ./petclinic-server
+    container_name: petclinic-server
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-petclinic}
+      DB_USERNAME: ${DB_USERNAME:-petclinic}
+      DB_PASSWORD: ${DB_PASSWORD:-petclinic_change_me}
+      DB_USE_SSL: ${DB_USE_SSL:-true}
+      JWT_SECRET: ${JWT_SECRET:-change-this-demo-jwt-secret-key-at-least-32-bytes-long}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      REDIS_REVOCATION_ENABLED: ${REDIS_REVOCATION_ENABLED:-false}
+    ports:
+      - "8080:8080"
+    volumes:
+      - server_uploads:/app/uploads
+
+  admin:
+    build:
+      context: ./petclinic-admin
+    container_name: petclinic-admin
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "3000:80"
+
+  h5:
+    build:
+      context: ./petclinic-h5
+    container_name: petclinic-h5
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "5173:80"
+
+volumes:
+  mysql_data:
+  server_uploads:

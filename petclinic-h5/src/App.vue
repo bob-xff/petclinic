@@ -8,7 +8,10 @@ onLaunch(() => {
   // 检查本地登录态
   const token = uni.getStorageSync('petclinic_token')
   if (token) {
-    userStore.checkLogin()
+    userStore.checkLogin().catch(() => {
+      userStore.token = ''
+      userStore.userInfo = null
+    })
   } else {
     console.log('[App] 未检测到登录 Token，处于游客态')
   }

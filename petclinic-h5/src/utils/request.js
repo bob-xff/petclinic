@@ -137,21 +137,32 @@ export function request(options = {}) {
 }
 
 /**
- * 401 处理：清除本地凭据并引导登录
+ * 401 处理：清除本地凭据并去重引导登录（防止并发请求重复弹 toast 与跳转）
  */
+let isHandling401 = false
+
 function handleUnauthorized() {
   uni.removeStorageSync('petclinic_token')
   uni.removeStorageSync('petclinic_user')
+
+  if (typeof window !== 'undefined' && window.location?.hash?.includes('/pages/login/login')) {
+    return
+  }
+  if (isHandling401) {
+    return
+  }
+  isHandling401 = true
   uni.showToast({
-    title: '登录已过期，请重新登录',
+    title: '登录状态已失效，请重新登录',
     icon: 'none',
-    duration: 2000
+    duration: 1800
   })
   setTimeout(() => {
+    isHandling401 = false
     uni.reLaunch({
       url: '/pages/login/login'
     })
-  }, 1200)
+  }, 600)
 }
 
 // 便捷请求方法导出

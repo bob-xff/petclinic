@@ -125,6 +125,15 @@ public class ExamOrderController {
         return Result.ok(order);
     }
 
+    @GetMapping("/my")
+    public Result<List<MedExamOrder>> listMyExamOrders(@RequestParam(required = false) Long petId) {
+        if (SecurityUtils.isOwner()) {
+            Long ownerId = SecurityUtils.resolveCurrentOwnerId(petOwnerMapper);
+            return Result.ok(examOrderService.getMyExamOrders(ownerId, petId));
+        }
+        return Result.ok(examOrderService.getExamOrderPage(1, 50, null).getRecords());
+    }
+
     @GetMapping({"", "/page", "/list"})
     @PreAuthorize("hasAnyRole('DOCTOR', 'NURSE', 'ADMIN')")
     public Result<PageResult<MedExamOrder>> listExamOrders(

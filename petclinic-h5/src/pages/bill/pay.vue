@@ -228,6 +228,8 @@ onMounted(async () => {
       return
     }
     const rawItems = await billApi.getBillItems(targetId).catch(() => [])
+    const statusText = String(detail.payStatus ?? detail.status ?? '').toLowerCase()
+    const isPaid = statusText === 'paid' || statusText === 'refunded' || statusText === '1' || detail.payStatus === 1
     bill.value = {
       id: detail.id,
       visitId: detail.visitId,
@@ -239,7 +241,7 @@ onMounted(async () => {
       deptName: '小萌宠门诊',
       totalAmount: Number(detail.totalAmount || detail.actualAmount || 0).toFixed(2),
       discountAmount: '0.00',
-      payStatus: detail.payStatus ?? (detail.status === 'PAID' ? 1 : 0),
+      payStatus: isPaid ? 1 : 0,
       items: groupBillItems(rawItems)
     }
   } catch (e) {

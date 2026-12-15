@@ -67,7 +67,7 @@ public class VaccineRecordServiceImpl extends ServiceImpl<PetVaccineRecordMapper
     public List<PetVaccineRecord> getByPetId(Long petId) {
         return lambdaQuery()
                 .eq(PetVaccineRecord::getPetId, petId)
-                .orderByDesc(PetVaccineRecord::getInoculationDate)
+                .orderByDesc(PetVaccineRecord::getInoculateDate)
                 .list();
     }
 

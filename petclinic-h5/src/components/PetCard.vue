@@ -5,15 +5,15 @@
     @tap="handleClick"
   >
     <view class="pet-card__avatar">
-      <text v-if="!pet.avatarUrl" class="avatar-emoji">{{ pet.species === 'dog' ? '🐶' : (pet.species === 'cat' ? '🐱' : '🐾') }}</text>
+      <text v-if="!pet.avatarUrl" class="avatar-emoji">{{ getSpeciesEmoji(pet.species) }}</text>
       <image v-else :src="pet.avatarUrl" mode="aspectFill" class="avatar-img" />
     </view>
 
     <view class="pet-card__content">
       <view class="pet-card__header">
         <text class="pet-name">{{ pet.name || '未命名宠物' }}</text>
-        <text class="pet-gender" :class="pet.gender === '公' ? 'gender-male' : 'gender-female'">
-          {{ pet.gender === '公' ? '♂' : '♀' }}
+        <text class="pet-gender" :class="genderText === '公' ? 'gender-male' : 'gender-female'">
+          {{ genderText === '公' ? '♂' : '♀' }}
         </text>
         <text class="pet-neutered" v-if="pet.isNeutered !== undefined">
           {{ pet.isNeutered ? '已绝育' : '未绝育' }}
@@ -21,7 +21,7 @@
       </view>
 
       <view class="pet-card__tags">
-        <text class="tag">{{ pet.breed || (pet.species === 'cat' ? '猫咪' : '狗狗') }}</text>
+        <text class="tag">{{ pet.breed || (speciesType === 'cat' ? '猫咪' : '狗狗') }}</text>
         <text class="tag" v-if="pet.age">{{ pet.age }}</text>
         <text class="tag weight" v-if="pet.weight">{{ pet.weight }} kg</text>
       </view>
@@ -34,6 +34,9 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
+import { getSpeciesEmoji, normalizeGender, normalizeSpecies } from '../utils/pet'
+
 const props = defineProps({
   pet: {
     type: Object,
@@ -55,6 +58,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['click'])
+const genderText = computed(() => normalizeGender(props.pet?.gender))
+const speciesType = computed(() => normalizeSpecies(props.pet?.species))
 
 function handleClick() {
   if (props.clickable) {

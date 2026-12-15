@@ -497,6 +497,23 @@ public class BusinessRulesIntegrationTest {
                         .content("{\"billId\":" + billId + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(ErrorCode.EXAM_ALREADY_EXECUTED.getCode()));
+
+        // 验证病历详情聚合返回宠物/医生/处方/检验明细，以及宠主端 /exams/my 检验查询
+        mockMvc.perform(get("/api/v1/records/" + recordId)
+                        .header("Authorization", "Bearer " + docToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.petName").value("Rule679毛球"))
+                .andExpect(jsonPath("$.data.doctorName").isNotEmpty())
+                .andExpect(jsonPath("$.data.prescriptionItems", hasSize(1)))
+                .andExpect(jsonPath("$.data.examOrders", hasSize(1)));
+
+        String ownerToken = login("owner01", "123456");
+        mockMvc.perform(get("/api/v1/exams/my?petId=" + pet.getId())
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data[*].id", hasItem(examId.intValue())))
+                .andExpect(jsonPath("$.data[0].petName").value("Rule679毛球"));
     }
 
     @Test
@@ -538,6 +555,12 @@ public class BusinessRulesIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].id", hasItem(triId.intValue())))
                 .andExpect(jsonPath("$.data[*].id", not(hasItem(rabiesId.intValue()))));
+
+        mockMvc.perform(get("/api/v1/vaccines/pet/" + myPet.getId())
+                        .header("Authorization", "Bearer " + ownerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data[*].id", hasItem(triId.intValue())));
 
         // 规则10: 宠物主跨账号数据隔离 (宠物、账单、病历)
         FinBill otherBill = FinBill.builder()

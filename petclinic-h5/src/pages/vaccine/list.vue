@@ -11,7 +11,7 @@
             :class="{ active: currentPetId === p.id }"
             @tap="switchPet(p)"
           >
-            <text class="pet-emoji">{{ p.species === 'cat' ? '🐱' : '🐶' }}</text>
+            <text class="pet-emoji">{{ getSpeciesEmoji(p.species) }}</text>
             <text class="pet-name">{{ p.name }}</text>
           </view>
         </view>
@@ -149,6 +149,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useUserStore } from '../../store/user'
 import * as vaccineApi from '../../api/vaccine'
+import { getSpeciesEmoji } from '../../utils/pet'
 
 const userStore = useUserStore()
 const pets = computed(() => userStore.petList)

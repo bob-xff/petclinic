@@ -118,4 +118,31 @@ public class MedRecord extends BaseEntity {
      */
     @TableField(exist = false)
     private Integer revisitRemind;
+
+    @TableField(exist = false)
+    private String petName;
+
+    @TableField(exist = false)
+    private String petSpecies;
+
+    @TableField(exist = false)
+    private String petBreed;
+
+    @TableField(exist = false)
+    private String doctorName;
+
+    @TableField(exist = false)
+    private String doctorTitle;
+
+    @TableField(exist = false)
+    private String deptName;
+
+    @TableField(exist = false)
+    private String prescStatus;
+
+    @TableField(exist = false)
+    private List<MedPrescItem> prescriptionItems;
+
+    @TableField(exist = false)
+    private List<MedExamOrder> examOrders;
 }

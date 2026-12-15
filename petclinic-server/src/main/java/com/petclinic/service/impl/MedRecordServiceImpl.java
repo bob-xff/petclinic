@@ -10,14 +10,26 @@ import com.petclinic.common.ErrorCode;
 import com.petclinic.common.constant.StatusConstant;
 import com.petclinic.dto.MedRecordCreateRequest;
 import com.petclinic.dto.MedRecordLogRequest;
+import com.petclinic.entity.ClinicDept;
+import com.petclinic.entity.ClinicDoctor;
 import com.petclinic.entity.ClinicVisit;
+import com.petclinic.entity.MedExamOrder;
+import com.petclinic.entity.MedPrescItem;
+import com.petclinic.entity.MedPrescription;
 import com.petclinic.entity.MedRecord;
 import com.petclinic.entity.MedRecordLog;
 import com.petclinic.entity.PetInfo;
+import com.petclinic.entity.SysUser;
+import com.petclinic.mapper.ClinicDeptMapper;
+import com.petclinic.mapper.ClinicDoctorMapper;
 import com.petclinic.mapper.ClinicVisitMapper;
+import com.petclinic.mapper.MedExamOrderMapper;
+import com.petclinic.mapper.MedPrescItemMapper;
+import com.petclinic.mapper.MedPrescriptionMapper;
 import com.petclinic.mapper.MedRecordLogMapper;
 import com.petclinic.mapper.MedRecordMapper;
 import com.petclinic.mapper.PetInfoMapper;
+import com.petclinic.mapper.SysUserMapper;
 import com.petclinic.service.MedRecordService;
 import com.petclinic.service.PetService;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +39,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * 电子病历服务实现 (严格执行病历提交后只读质控与追加审计日志)
@@ -41,6 +59,12 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
     private final PetService petService;
     private final PetInfoMapper petInfoMapper;
     private final ClinicVisitMapper clinicVisitMapper;
+    private final ClinicDoctorMapper clinicDoctorMapper;
+    private final ClinicDeptMapper clinicDeptMapper;
+    private final SysUserMapper sysUserMapper;
+    private final MedPrescriptionMapper medPrescriptionMapper;
+    private final MedPrescItemMapper medPrescItemMapper;
+    private final MedExamOrderMapper medExamOrderMapper;
 
     private void fillMissingFieldsFromVisit(MedRecordCreateRequest request) {
         if (request.getVisitId() != null) {
@@ -178,6 +202,7 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
                 .eq(MedRecordLog::getRecordId, recordId)
                 .orderByDesc(MedRecordLog::getCreateTime));
         record.setLogs(logs);
+        enrichRecords(Collections.singletonList(record), true);
         return record;
     }
 
@@ -211,6 +236,78 @@ public class MedRecordServiceImpl extends ServiceImpl<MedRecordMapper, MedRecord
             query.in(MedRecord::getPetId, ownerPetIds);
         }
         query.orderByDesc(MedRecord::getId);
-        return page(page, query);
+        IPage<MedRecord> result = page(page, query);
+        enrichRecords(result.getRecords(), false);
+        return result;
+    }
+
+    private void enrichRecords(List<MedRecord> records, boolean includeOrders) {
+        if (records == null || records.isEmpty()) return;
+
+        Set<Long> petIds = records.stream().map(MedRecord::getPetId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> doctorIds = records.stream().map(MedRecord::getDoctorId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> visitIds = records.stream().map(MedRecord::getVisitId).filter(Objects::nonNull).collect(Collectors.toSet());
+
+        Map<Long, PetInfo> petMap = petIds.isEmpty() ? Collections.emptyMap() :
+                petInfoMapper.selectBatchIds(petIds).stream().collect(Collectors.toMap(PetInfo::getId, Function.identity(), (a, b) -> a));
+        Map<Long, ClinicDoctor> docMap = doctorIds.isEmpty() ? Collections.emptyMap() :
+                clinicDoctorMapper.selectBatchIds(doctorIds).stream().collect(Collectors.toMap(ClinicDoctor::getId, Function.identity(), (a, b) -> a));
+        Map<Long, ClinicVisit> visitMap = visitIds.isEmpty() ? Collections.emptyMap() :
+                clinicVisitMapper.selectBatchIds(visitIds).stream().collect(Collectors.toMap(ClinicVisit::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> deptIds = new java.util.HashSet<>();
+        docMap.values().stream().map(ClinicDoctor::getDeptId).filter(Objects::nonNull).forEach(deptIds::add);
+        visitMap.values().stream().map(ClinicVisit::getDeptId).filter(Objects::nonNull).forEach(deptIds::add);
+        Map<Long, ClinicDept> deptMap = deptIds.isEmpty() ? Collections.emptyMap() :
+                clinicDeptMapper.selectBatchIds(deptIds).stream().collect(Collectors.toMap(ClinicDept::getId, Function.identity(), (a, b) -> a));
+
+        Set<Long> userIds = docMap.values().stream().map(ClinicDoctor::getUserId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, SysUser> userMap = userIds.isEmpty() ? Collections.emptyMap() :
+                sysUserMapper.selectBatchIds(userIds).stream().collect(Collectors.toMap(SysUser::getId, Function.identity(), (a, b) -> a));
+
+        for (MedRecord record : records) {
+            if (record == null) continue;
+            record.setRecordNo("MR" + record.getId());
+            PetInfo pet = petMap.get(record.getPetId());
+            if (pet != null) {
+                record.setPetName(pet.getName());
+                record.setPetSpecies(pet.getSpecies());
+                record.setPetBreed(pet.getBreed());
+            }
+            ClinicDoctor doc = docMap.get(record.getDoctorId());
+            if (doc != null) {
+                record.setDoctorTitle(doc.getTitle());
+                SysUser u = userMap.get(doc.getUserId());
+                if (u != null) {
+                    record.setDoctorName(u.getRealName());
+                }
+            }
+            ClinicVisit visit = visitMap.get(record.getVisitId());
+            if (visit != null) {
+                record.setRevisitDate(visit.getFollowUpDate());
+                Long dId = visit.getDeptId() != null ? visit.getDeptId() : (doc != null ? doc.getDeptId() : null);
+                if (dId != null && deptMap.containsKey(dId)) {
+                    record.setDeptName(deptMap.get(dId).getDeptName());
+                }
+            }
+            if (includeOrders && record.getVisitId() != null) {
+                List<MedPrescription> prescs = medPrescriptionMapper.selectList(
+                        new LambdaQueryWrapper<MedPrescription>().eq(MedPrescription::getVisitId, record.getVisitId()));
+                if (prescs != null && !prescs.isEmpty()) {
+                    String st = prescs.get(0).getStatus();
+                    record.setPrescStatus(st != null ? st.toUpperCase() : "PAID");
+                    List<Long> prescIds = prescs.stream().map(MedPrescription::getId).filter(Objects::nonNull).toList();
+                    if (!prescIds.isEmpty()) {
+                        record.setPrescriptionItems(medPrescItemMapper.selectList(
+                                new LambdaQueryWrapper<MedPrescItem>().in(MedPrescItem::getPrescId, prescIds)));
+                    }
+                }
+                List<MedExamOrder> exams = medExamOrderMapper.selectList(
+                        new LambdaQueryWrapper<MedExamOrder>()
+                                .eq(MedExamOrder::getVisitId, record.getVisitId())
+                                .orderByDesc(MedExamOrder::getId));
+                record.setExamOrders(exams);
+            }
+        }
     }
 }

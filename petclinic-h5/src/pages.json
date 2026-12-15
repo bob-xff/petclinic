@@ -97,6 +97,17 @@
       ]
     },
     {
+      "root": "pages/exam",
+      "pages": [
+        {
+          "path": "list",
+          "style": {
+            "navigationBarTitleText": "检验检查与化验报告"
+          }
+        }
+      ]
+    },
+    {
       "root": "pages/bill",
       "pages": [
         {

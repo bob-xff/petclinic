@@ -145,7 +145,7 @@
             v-for="pet in petList"
             :key="pet.id"
             class="health-passport-card"
-            :class="pet.species === '猫' ? 'feline-card' : (pet.species === '犬' ? 'canine-card' : 'exotic-card')"
+            :class="pet.speciesType === 'cat' ? 'feline-card' : (pet.speciesType === 'dog' ? 'canine-card' : 'exotic-card')"
             @tap="navTo('/pages/pet/detail?id=' + pet.id)"
           >
             <!-- 卡片水印 -->
@@ -154,7 +154,7 @@
             <!-- 顶部身份信息 -->
             <view class="passport-top-row">
               <view class="avatar-ring">
-                <text class="species-emoji">{{ pet.species === '猫' ? '🐱' : (pet.species === '犬' ? '🐶' : '🐰') }}</text>
+                <text class="species-emoji">{{ pet.emoji }}</text>
               </view>
               <view class="pet-bio">
                 <view class="name-pill-row">
@@ -177,7 +177,7 @@
               </view>
               <view class="status-capsule deworm">
                 <text class="cap-icon">📋</text>
-                <text class="cap-text">{{ pet.allergyHistory ? '有过敏注意' : '体质档案' }}</text>
+                <text class="cap-text">{{ pet.hasAllergyFlag ? '有过敏注意' : '体质档案' }}</text>
               </view>
               <view class="status-capsule record">
                 <text class="cap-icon">❤️</text>
@@ -189,22 +189,30 @@
       </scroll-view>
     </view>
 
-    <!-- 4. 核心 4 列金刚区 -->
+    <!-- 4. 核心服务宫格 (含检验报告独立入口) -->
     <view class="core-action-grid">
       <view class="action-item" @tap="navTo('/pages/appointment/appointment', true)">
         <view class="action-icon-circle teal-bg">
           <text class="action-icon">📅</text>
         </view>
         <text class="action-title">预约挂号</text>
-        <text class="action-sub">爪印余号网格</text>
+        <text class="action-sub">分时号源预约</text>
       </view>
 
-      <view class="action-item" @tap="navTo('/pages/record/detail')">
+      <view class="action-item" @tap="navTo('/pages/exam/list')">
+        <view class="action-icon-circle indigo-bg">
+          <text class="action-icon">🧪</text>
+        </view>
+        <text class="action-title">检验报告</text>
+        <text class="action-sub">化验与影像单</text>
+      </view>
+
+      <view class="action-item" @tap="navTo(recentRecord ? '/pages/record/detail?id=' + recentRecord.id : '/pages/record/detail')">
         <view class="action-icon-circle blue-bg">
           <text class="action-icon">📋</text>
         </view>
         <text class="action-title">电子病历</text>
-        <text class="action-sub">宠主易读指引</text>
+        <text class="action-sub">诊疗摘要查阅</text>
       </view>
 
       <view class="action-item" @tap="navTo('/pages/vaccine/list')">
@@ -212,7 +220,7 @@
           <text class="action-icon">💉</text>
         </view>
         <text class="action-title">疫苗驱虫</text>
-        <text class="action-sub">免疫防护盾</text>
+        <text class="action-sub">免疫周期提醒</text>
       </view>
 
       <view class="action-item" @tap="navTo('/pages/bill/pay')">
@@ -221,6 +229,14 @@
         </view>
         <text class="action-title">费用账单</text>
         <text class="action-sub">先诊后付结算</text>
+      </view>
+
+      <view class="action-item" @tap="navTo('/pages/pet/list')">
+        <view class="action-icon-circle rose-bg">
+          <text class="action-icon">🐾</text>
+        </view>
+        <text class="action-title">爱宠档案</text>
+        <text class="action-sub">多宠健康管理</text>
       </view>
     </view>
 
@@ -253,7 +269,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
 import { useUserStore } from '../../store/user'
 import * as appointmentApi from '../../api/appointment'
@@ -261,6 +277,7 @@ import * as billApi from '../../api/bill'
 import * as queueApi from '../../api/queue'
 import * as notificationApi from '../../api/notification'
 import * as recordApi from '../../api/record'
+import { normalizeSpecies, getSpeciesEmoji, normalizeGender, hasAllergy } from '../../utils/pet'
 
 const userStore = useUserStore()
 const isLoggedIn = computed(() => !!userStore.token)
@@ -269,18 +286,24 @@ const activeVisit = ref(null)
 const recentRecord = ref(null)
 
 const petList = computed(() => {
-  return (userStore.petList || []).map(p => ({
-    id: p.id,
-    name: p.name,
-    species: p.species === 'cat' || p.species === '猫' ? '猫' : (p.species === 'dog' || p.species === '犬' ? '犬' : (p.species || '宠物')),
-    breed: p.breed || '宠物档案',
-    gender: p.gender === 2 || p.gender === '母' ? '母' : '公',
-    neutered: p.isNeutered === 1 || p.isNeutered === true,
-    age: p.birthDate || '已建档',
-    weight: p.weight ?? '--',
-    allergyHistory: p.allergyHistory || ''
-  }))
+  return (userStore.petList || []).map(p => {
+    const speciesType = normalizeSpecies(p.species)
+    return {
+      id: p.id,
+      name: p.name,
+      speciesType,
+      emoji: getSpeciesEmoji(p.species),
+      breed: p.breed || '宠物档案',
+      gender: normalizeGender(p.gender),
+      neutered: p.isNeutered === 1 || p.isNeutered === true,
+      age: p.birthDate || '已建档',
+      weight: p.weight ?? '--',
+      hasAllergyFlag: hasAllergy(p.allergyHistory)
+    }
+  })
 })
+
+let isLoadingHome = false
 
 async function loadHomeData() {
   if (!userStore.token) {
@@ -289,89 +312,93 @@ async function loadHomeData() {
     recentRecord.value = null
     return
   }
+  if (isLoadingHome) return
+  isLoadingHome = true
+  try {
+    const [petsRes, unreadRes, queueRes, apptRes, billRes, recRes] = await Promise.allSettled([
+      userStore.fetchPets(),
+      notificationApi.getUnreadCount(),
+      queueApi.getMyQueueTickets(),
+      appointmentApi.getMyAppointments({ pageNum: 1, pageSize: 5 }),
+      billApi.getMyBills({ payStatus: 0, pageNum: 1, pageSize: 1 }),
+      recordApi.getMyRecords({ pageNum: 1, pageSize: 1 })
+    ])
 
-  const [petsRes, unreadRes, queueRes, apptRes, billRes, recRes] = await Promise.allSettled([
-    userStore.fetchPets(),
-    notificationApi.getUnreadCount(),
-    queueApi.getMyQueueTickets(),
-    appointmentApi.getMyAppointments({ pageNum: 1, pageSize: 5 }),
-    billApi.getMyBills({ payStatus: 0, pageNum: 1, pageSize: 1 }),
-    recordApi.getMyRecords({ pageNum: 1, pageSize: 1 })
-  ])
-
-  if (unreadRes.status === 'fulfilled') {
-    unreadCount.value = Number(unreadRes.value?.count ?? unreadRes.value ?? 0)
-  }
-
-  const tickets = queueRes.status === 'fulfilled'
-    ? (Array.isArray(queueRes.value) ? queueRes.value : (queueRes.value?.records || []))
-    : []
-  const unpaidBills = billRes.status === 'fulfilled'
-    ? (billRes.value?.records || (Array.isArray(billRes.value) ? billRes.value : []))
-    : []
-  const appointments = apptRes.status === 'fulfilled'
-    ? (apptRes.value?.records || (Array.isArray(apptRes.value) ? apptRes.value : []))
-    : []
-
-  if (unpaidBills.length > 0) {
-    const b = unpaidBills[0]
-    activeVisit.value = {
-      status: 'PENDING_PAY',
-      deptName: '门诊账单结算',
-      roomName: b.billNo || b.billNumber || `账单#${b.id}`,
-      doctorName: b.doctorName || '接诊兽医',
-      totalAmount: Number(b.totalAmount || b.actualAmount || 0),
-      billId: b.id
+    if (unreadRes.status === 'fulfilled') {
+      unreadCount.value = Number(unreadRes.value?.count ?? unreadRes.value ?? 0)
     }
-  } else if (tickets.length > 0) {
-    const t = tickets[0]
-    activeVisit.value = {
-      status: t.status === 'CALLING' || t.status === 1 ? 'CALLING' : 'WAITING',
-      deptName: t.deptName || '候诊排队中',
-      roomName: t.roomNo || '门诊诊室',
-      ticketNumber: t.ticketNo || t.ticketNumber || '--',
-      petName: t.petName || '待诊宠物',
-      doctorName: t.doctorName || '接诊兽医',
-      aheadCount: t.aheadCount ?? Math.max(0, (t.sequenceNo || 1) - 1)
-    }
-  } else if (appointments.length > 0) {
-    const a = appointments.find(x => x.status === 'BOOKED' || x.status === 0 || x.status === 'CHECKED_IN') || appointments[0]
-    if (a && (a.status === 'BOOKED' || a.status === 0)) {
+
+    const tickets = queueRes.status === 'fulfilled'
+      ? (Array.isArray(queueRes.value) ? queueRes.value : (queueRes.value?.records || []))
+      : []
+    const unpaidBills = billRes.status === 'fulfilled'
+      ? (billRes.value?.records || (Array.isArray(billRes.value) ? billRes.value : []))
+      : []
+    const appointments = apptRes.status === 'fulfilled'
+      ? (apptRes.value?.records || (Array.isArray(apptRes.value) ? apptRes.value : []))
+      : []
+
+    if (unpaidBills.length > 0) {
+      const b = unpaidBills[0]
       activeVisit.value = {
-        status: 'BOOKED',
-        appointId: a.id,
-        deptName: a.deptName || '门诊预约',
-        roomName: a.doctorName || '预约诊室',
-        appointCode: a.appointNo || a.appointCode || `AP${a.id}`,
-        appointDate: a.appointDate || '',
-        timeSlot: a.timeSlot || ''
+        status: 'PENDING_PAY',
+        deptName: '门诊账单结算',
+        roomName: b.billNo || b.billNumber || `账单#${b.id}`,
+        doctorName: b.doctorName || '接诊兽医',
+        totalAmount: Number(b.totalAmount || b.actualAmount || 0),
+        billId: b.id
+      }
+    } else if (tickets.length > 0) {
+      const t = tickets[0]
+      activeVisit.value = {
+        status: t.status === 'CALLING' || t.status === 1 ? 'CALLING' : 'WAITING',
+        deptName: t.deptName || '候诊排队中',
+        roomName: t.roomNo || '门诊诊室',
+        ticketNumber: t.ticketNo || t.ticketNumber || '--',
+        petName: t.petName || '待诊宠物',
+        doctorName: t.doctorName || '接诊兽医',
+        aheadCount: t.aheadCount ?? Math.max(0, (t.sequenceNo || 1) - 1)
+      }
+    } else if (appointments.length > 0) {
+      const a = appointments.find(x => {
+        const st = String(x.status ?? '').toLowerCase()
+        return st === 'booked' || st === 'checked_in' || st === '0'
+      })
+      if (a) {
+        activeVisit.value = {
+          status: 'BOOKED',
+          appointId: a.id,
+          deptName: a.deptName || '门诊预约',
+          roomName: a.doctorName || '预约诊室',
+          appointCode: a.appointNo || a.appointCode || `AP${a.id}`,
+          appointDate: a.appointDate || '',
+          timeSlot: a.timeSlot || ''
+        }
+      } else {
+        activeVisit.value = null
       }
     } else {
       activeVisit.value = null
     }
-  } else {
-    activeVisit.value = null
-  }
 
-  const recs = recRes.status === 'fulfilled'
-    ? (recRes.value?.records || (Array.isArray(recRes.value) ? recRes.value : []))
-    : []
-  if (recs.length > 0) {
-    const r = recs[0]
-    recentRecord.value = {
-      id: r.id,
-      visitDate: (r.createTime || '').split(' ')[0] || '近期就诊',
-      diagnosis: r.diagnosis || '已接诊归档',
-      chiefComplaint: r.chiefComplaint || ''
+    const recs = recRes.status === 'fulfilled'
+      ? (recRes.value?.records || (Array.isArray(recRes.value) ? recRes.value : []))
+      : []
+    if (recs.length > 0) {
+      const r = recs[0]
+      recentRecord.value = {
+        id: r.id,
+        visitDate: (r.createTime || '').split(' ')[0] || '近期就诊',
+        diagnosis: r.diagnosis || '已接诊归档',
+        chiefComplaint: r.chiefComplaint || ''
+      }
+    } else {
+      recentRecord.value = null
     }
-  } else {
-    recentRecord.value = null
+  } finally {
+    isLoadingHome = false
   }
 }
-
-onMounted(() => {
-  loadHomeData()
-})
 
 onShow(() => {
   loadHomeData()
@@ -674,6 +701,37 @@ const navTo = (url, isTab = false) => {
         }
       }
     }
+
+    &.booked-mode {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+
+      .booked-info-row {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12.5px;
+        color: #334155;
+
+        .booked-code {
+          font-weight: 600;
+          color: #0D7A6F;
+        }
+      }
+
+      .checkin-qr-btn {
+        width: 100%;
+        font-size: 13.5px;
+        font-weight: 600;
+        background: #F0FDFA;
+        color: #0D7A6F;
+        border: 1px solid #99F6E4;
+        border-radius: 12px;
+        height: 40px;
+        line-height: 38px;
+      }
+    }
   }
 
   .pass-tear-line {
@@ -722,6 +780,12 @@ const navTo = (url, isTab = false) => {
     scrollbar-width: none;
     &::-webkit-scrollbar {
       display: none;
+    }
+    :deep(.uni-scroll-view) {
+      scrollbar-width: none;
+      &::-webkit-scrollbar {
+        display: none;
+      }
     }
 
     .passport-cards-row {
@@ -842,11 +906,11 @@ const navTo = (url, isTab = false) => {
   }
 }
 
-/* 4. 金刚区服务宫格 (自适应列数：窄屏2列，常规4列) */
+/* 4. 金刚区服务宫格 (自适应列数：常规3列2行，窄屏2列) */
 .core-action-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
   background: rgba(255, 255, 255, 0.96);
   border: 1px solid rgba(15, 23, 42, 0.06);
   padding: 15px 10px;
@@ -870,9 +934,11 @@ const navTo = (url, isTab = false) => {
       margin-bottom: 6px;
 
       &.teal-bg { background: #E6F4F1; }
+      &.indigo-bg { background: #EEF2FF; }
       &.blue-bg { background: #E0F2FE; }
       &.amber-bg { background: #FEF3C7; }
       &.green-bg { background: #ECFDF5; }
+      &.rose-bg { background: #FFF1F2; }
 
       .action-icon {
         font-size: 20px;

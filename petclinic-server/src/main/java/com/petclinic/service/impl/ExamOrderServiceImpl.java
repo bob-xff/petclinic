@@ -152,10 +152,41 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
 
     @Override
     public List<MedExamOrder> getByVisitId(Long visitId) {
-        return lambdaQuery()
+        List<MedExamOrder> list = lambdaQuery()
                 .eq(MedExamOrder::getVisitId, visitId)
                 .orderByDesc(MedExamOrder::getId)
                 .list();
+        enrichExamDetailsBatch(list);
+        return list;
+    }
+
+    @Override
+    public List<MedExamOrder> getMyExamOrders(Long ownerId, Long petId) {
+        if (ownerId == null) {
+            return Collections.emptyList();
+        }
+        LambdaQueryWrapper<ClinicVisit> visitQuery = new LambdaQueryWrapper<ClinicVisit>()
+                .eq(ClinicVisit::getOwnerId, ownerId);
+        if (petId != null) {
+            visitQuery.eq(ClinicVisit::getPetId, petId);
+        }
+        List<ClinicVisit> visits = clinicVisitMapper.selectList(visitQuery);
+        if (visits == null || visits.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> visitIds = visits.stream()
+                .map(ClinicVisit::getId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (visitIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<MedExamOrder> list = lambdaQuery()
+                .in(MedExamOrder::getVisitId, visitIds)
+                .orderByDesc(MedExamOrder::getId)
+                .list();
+        enrichExamDetailsBatch(list);
+        return list;
     }
 
     @Override
@@ -203,6 +234,8 @@ public class ExamOrderServiceImpl extends ServiceImpl<MedExamOrderMapper, MedExa
             exam.setItemName(exam.getExamName());
             ClinicVisit visit = visitMap.get(exam.getVisitId());
             if (visit != null) {
+                exam.setPetId(visit.getPetId());
+                exam.setOwnerId(visit.getOwnerId());
                 PetInfo pet = petMap.get(visit.getPetId());
                 if (pet != null) {
                     exam.setPetName(pet.getName());

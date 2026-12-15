@@ -24,7 +24,7 @@
             @tap="selectedPet = pet"
           >
             <view class="avatar-ring">
-              <text class="emoji">{{ pet.species === '猫' ? '🐱' : '🐶' }}</text>
+              <text class="emoji">{{ getSpeciesEmoji(pet.species) }}</text>
               <view v-if="selectedPet?.id === pet.id" class="check-dot">✓</view>
             </view>
             <text class="pet-name">{{ pet.name }}</text>
@@ -164,11 +164,11 @@
     <view class="booking-sticky-bar">
       <view class="summary-meta-col">
         <view class="summary-line-1">
-          <text class="pet-target">{{ selectedPet?.name }}</text>
+          <text class="pet-target">{{ selectedPet?.name || '未选爱宠' }}</text>
+          <text v-if="selectedDoctor?.name" class="divider">/</text>
+          <text v-if="selectedDoctor?.name" class="doc-target">{{ selectedDoctor.name }}</text>
           <text class="divider">/</text>
-          <text class="doc-target">{{ selectedDoctor?.name }}</text>
-          <text class="divider">/</text>
-          <text class="time-target">{{ selectedDate }} {{ selectedTimeSlot }}</text>
+          <text class="time-target">{{ selectedDate }} {{ selectedTimeSlot || '待选时段' }}</text>
         </view>
         <text class="rule-hint">就诊前 2 小时免费取消 · 先诊后付 (诊金 ¥20)</text>
       </view>
@@ -190,6 +190,7 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { useUserStore } from '../../store/user'
 import { getDepartments, getDoctors, getDoctorSchedules, createAppointment } from '../../api/appointment'
+import { getSpeciesEmoji } from '../../utils/pet'
 
 const userStore = useUserStore()
 const submitting = ref(false)
@@ -290,7 +291,7 @@ const loadInitData = async () => {
     allDoctors.value = docArr.map(d => ({
       id: d.id,
       deptId: d.deptId,
-      name: d.realName || d.name,
+      name: d.doctorName || d.realName || d.name || '门诊兽医',
       title: d.title || '主治兽医',
       specialty: d.specialty || '全科门诊诊疗',
       rating: d.rating || '5.0'
@@ -396,7 +397,7 @@ const navTo = (url) => {
   min-height: 100dvh;
   background-color: #F4F6F3;
   background-image: radial-gradient(80% 35% at 10% 0%, rgba(13, 148, 136, 0.07) 0%, transparent 65%);
-  padding: clamp(12px, 3.5vw, 16px) clamp(12px, 3.5vw, 14px) calc(128px + env(safe-area-inset-bottom));
+  padding: clamp(12px, 3.5vw, 16px) clamp(12px, 3.5vw, 14px) calc(152px + env(safe-area-inset-bottom));
   box-sizing: border-box;
   font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'HarmonyOS Sans SC', Arial, sans-serif;
 }

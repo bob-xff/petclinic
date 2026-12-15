@@ -34,6 +34,11 @@ public interface ExamOrderService extends IService<MedExamOrder> {
     List<MedExamOrder> getByVisitId(Long visitId);
 
     /**
+     * 获取当前宠主名下全部检查申请与检验报告 (支持按宠物过滤)
+     */
+    List<MedExamOrder> getMyExamOrders(Long ownerId, Long petId);
+
+    /**
      * 分页查询检验检查单
      */
     IPage<MedExamOrder> getExamOrderPage(int pageNum, int pageSize, String status);

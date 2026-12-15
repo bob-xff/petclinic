@@ -1,66 +1,77 @@
 <template>
   <div class="login-wrapper">
-    <!-- 左侧品牌展示区（蓝绿医疗渐变） -->
-    <div class="brand-panel">
+    <!-- 左侧品牌展示区 -->
+    <section class="brand-panel">
       <div class="brand-header">
-        <div class="brand-logo">🐾</div>
-        <h1 class="brand-title">小萌宠门诊</h1>
+        <BrandLogo variant="dark" size="large" />
       </div>
 
-      <div class="brand-illustration">
-        <div class="clinic-badge">
-          <el-icon :size="48"><FirstAidKit /></el-icon>
+      <div class="brand-hero">
+        <div class="clinical-pill">
+          <span class="pulse-dot" />
+          <span>MEDIPAW CLINICAL WORKSPACE</span>
         </div>
-        <h2>全流程智慧门诊协同平台</h2>
+        <h1>小动物门诊全流程<br />数字化协同工作台</h1>
         <p class="brand-desc">
-          覆盖「分时预约 · 3诊室叫号 · 电子病历 · 先诊后付 · 检验回填 · 疫苗健康档案」的现代化宠物医疗服务中台
+          围绕「分时预约 · 三诊室并行叫号 · SOAP 电子病历归档 · 先诊后付闭环 · 检验影像回填」构建，为前台分诊、临床兽医与院长提供统一入口。
         </p>
 
-        <div class="feature-tags">
-          <div class="tag-item">
-            <el-icon><Check /></el-icon>
-            <span>3 诊室并行叫号调度</span>
+        <div class="feature-grid">
+          <div class="feature-card">
+            <div class="feature-icon">
+              <el-icon :size="18"><Check /></el-icon>
+            </div>
+            <div class="feature-text">
+              <strong>3 诊室实时同步</strong>
+              <span>WebSocket 叫号与过号顺延状态机</span>
+            </div>
           </div>
-          <div class="tag-item">
-            <el-icon><Check /></el-icon>
-            <span>严谨电子病历质控防篡改</span>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <el-icon :size="18"><Check /></el-icon>
+            </div>
+            <div class="feature-text">
+              <strong>病历归档防篡改</strong>
+              <span>提交锁定 + 审计追加补记留痕</span>
+            </div>
           </div>
-          <div class="tag-item">
-            <el-icon><Check /></el-icon>
-            <span>先诊后付与闭环财务流转</span>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <el-icon :size="18"><Check /></el-icon>
+            </div>
+            <div class="feature-text">
+              <strong>先诊后付状态锁</strong>
+              <span>结账自动解锁发药与检验采检</span>
+            </div>
           </div>
-          <div class="tag-item">
-            <el-icon><Check /></el-icon>
-            <span>免疫程序模板与7天预警推算</span>
+
+          <div class="feature-card">
+            <div class="feature-icon">
+              <el-icon :size="18"><Check /></el-icon>
+            </div>
+            <div class="feature-text">
+              <strong>JWT + SQL 数据隔离</strong>
+              <span>RBAC 鉴权与跨端令牌即时吊销</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="brand-footer">
-        <span>© 2026 PetClinic Platform · 宠物医疗综合信息系统</span>
-      </div>
-    </div>
+      <footer class="brand-footer">
+        <span>小萌宠门诊 · MediPaw Clinic</span>
+        <span>Clinical Precision × Biological Warmth</span>
+      </footer>
+    </section>
 
     <!-- 右侧登录表单区 -->
-    <div class="form-panel">
+    <section class="form-panel">
       <div class="form-card">
         <div class="login-header">
-          <h2>医护与管理人员登录</h2>
-          <p class="sub-title">请选择工作角色或使用专属账号登录系统</p>
-        </div>
-
-        <!-- 仅开发环境且显式开启 VITE_DEMO_SHORTCUTS 时展示快捷填入 -->
-        <div v-if="showDemoShortcuts" class="quick-roles">
-          <span class="label">开发测试快捷填入：</span>
-          <el-button size="small" type="success" plain @click="fillQuickAccount('nurse')">
-            前台/护士
-          </el-button>
-          <el-button size="small" type="primary" plain @click="fillQuickAccount('doctor')">
-            门诊兽医
-          </el-button>
-          <el-button size="small" type="danger" plain @click="fillQuickAccount('admin')">
-            院长/管理员
-          </el-button>
+          <span class="workspace-tag">职工与医护入口</span>
+          <h2>欢迎回到门诊工作台</h2>
+          <p class="sub-title">请使用工号或系统账号完成身份认证</p>
         </div>
 
         <el-form
@@ -70,7 +81,23 @@
           label-position="top"
           size="large"
           class="login-form"
+          @submit.prevent
         >
+          <el-form-item label="工作角色" prop="role">
+            <div class="role-segmented" role="radiogroup" aria-label="登录角色">
+              <button
+                v-for="item in roleOptions"
+                :key="item.value"
+                type="button"
+                class="role-tab"
+                :class="{ active: loginForm.role === item.value }"
+                @click="loginForm.role = item.value"
+              >
+                {{ item.label }}
+              </button>
+            </div>
+          </el-form-item>
+
           <el-form-item label="登录账号" prop="username">
             <el-input
               v-model="loginForm.username"
@@ -84,24 +111,18 @@
             <el-input
               v-model="loginForm.password"
               type="password"
-              placeholder="请输入密码"
+              placeholder="请输入登录密码"
               :prefix-icon="Lock"
               show-password
               @keyup.enter="handleLogin"
             />
           </el-form-item>
 
-          <el-form-item label="登录角色" prop="role">
-            <el-radio-group v-model="loginForm.role" class="role-radio-group">
-              <el-radio-button label="nurse">前台护士</el-radio-button>
-              <el-radio-button label="doctor">门诊兽医</el-radio-button>
-              <el-radio-button label="admin">院长管理</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
-
           <div class="form-options">
-            <el-checkbox v-model="rememberMe">记住密码</el-checkbox>
-            <el-link type="primary" :underline="false">忘记密码？联系信息科</el-link>
+            <el-checkbox v-model="rememberMe">记住本次账号标识</el-checkbox>
+            <el-tooltip content="如需重置口令，请登录后在右上角个人菜单修改或联系系统管理员" placement="top">
+              <span class="help-tip">忘记密码？</span>
+            </el-tooltip>
           </div>
 
           <el-button
@@ -110,17 +131,39 @@
             :loading="loading"
             @click="handleLogin"
           >
-            立即登录工作台
+            {{ loading ? '正在验证身份...' : '登录工作台' }}
           </el-button>
 
+          <!-- 仅开发环境且显式开启 VITE_DEMO_SHORTCUTS 时展示单行等宽测试快捷填充 -->
+          <div v-if="showDemoShortcuts" class="quick-roles">
+            <div class="quick-head">
+              <span>开发环境测试账号快捷填入</span>
+            </div>
+            <div class="quick-grid">
+              <button type="button" class="quick-pill" @click="fillQuickAccount('nurse')">
+                <strong>前台护士</strong>
+                <span>nurse01</span>
+              </button>
+              <button type="button" class="quick-pill" @click="fillQuickAccount('doctor')">
+                <strong>门诊兽医</strong>
+                <span>doc_internal</span>
+              </button>
+              <button type="button" class="quick-pill" @click="fillQuickAccount('admin')">
+                <strong>院长管理</strong>
+                <span>admin</span>
+              </button>
+            </div>
+          </div>
+
           <div class="screen-link-box">
-            <el-link type="info" :underline="false" @click="goToScreen">
-              🖥️ 免登录进入公共候诊大屏
-            </el-link>
+            <button type="button" class="screen-entry-btn" @click="goToScreen">
+              <el-icon :size="15"><Monitor /></el-icon>
+              <span>免登录打开公共候诊叫号大屏</span>
+            </button>
           </div>
         </el-form>
       </div>
-    </div>
+    </section>
   </div>
 </template>
 
@@ -128,7 +171,8 @@
 import { ref, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/store/modules/user'
-import { User, Lock, FirstAidKit, Check } from '@element-plus/icons-vue'
+import BrandLogo from '@/components/medipaw/BrandLogo.vue'
+import { User, Lock, Check, Monitor } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -140,6 +184,12 @@ const loading = ref(false)
 const rememberMe = ref(true)
 
 const showDemoShortcuts = import.meta.env.DEV && import.meta.env.VITE_DEMO_SHORTCUTS === 'true'
+
+const roleOptions = [
+  { value: 'nurse', label: '前台护士' },
+  { value: 'doctor', label: '门诊兽医' },
+  { value: 'admin', label: '院长管理' }
+]
 
 const loginForm = reactive({
   username: '',
@@ -197,214 +247,341 @@ const goToScreen = () => {
   display: flex;
   min-height: 100dvh;
   width: 100%;
-  background: #081C20;
+  background: #F4F6F3;
   overflow-x: clip;
 }
 
-// 左侧品牌展示舱
 .brand-panel {
-  flex: 1.08;
+  flex: 1.05;
   min-width: 0;
-  background: radial-gradient(circle at 12% 18%, rgba(45, 212, 191, 0.28) 0%, transparent 48%),
-    radial-gradient(circle at 86% 85%, rgba(245, 158, 11, 0.16) 0%, transparent 45%),
-    linear-gradient(145deg, #06282B 0%, #0D6B62 55%, #094D49 100%);
+  background:
+    radial-gradient(65% 55% at 15% 15%, rgba(45, 212, 191, 0.22) 0%, transparent 60%),
+    radial-gradient(50% 45% at 90% 88%, rgba(245, 158, 11, 0.14) 0%, transparent 55%),
+    linear-gradient(148deg, #052629 0%, #0B4F4A 52%, #073836 100%);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 28px;
-  padding: clamp(28px, 4vw, 56px);
+  gap: 32px;
+  padding: clamp(28px, 4.5vw, 56px);
   color: #ffffff;
-  position: relative;
+}
 
-  .brand-header {
-    display: flex;
+.brand-hero {
+  max-width: 540px;
+
+  .clinical-pill {
+    display: inline-flex;
     align-items: center;
-    gap: 12px;
-    position: relative;
-    z-index: 1;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(94, 234, 212, 0.28);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #99F6E4;
+    margin-bottom: 18px;
 
-    .brand-logo {
-      width: 44px;
-      height: 44px;
-      border-radius: 13px;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 24px;
-    }
-
-    .brand-title {
-      font-size: clamp(20px, 1.8vw, 24px);
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      margin: 0;
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34D399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
     }
   }
 
-  .brand-illustration {
-    max-width: 540px;
-    position: relative;
-    z-index: 1;
-
-    .clinic-badge {
-      width: 68px;
-      height: 68px;
-      border-radius: 18px;
-      background: rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(12px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 22px;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
-    }
-
-    h2 {
-      font-size: clamp(24px, 2.4vw, 34px);
-      font-weight: 800;
-      line-height: 1.25;
-      margin: 0 0 14px;
-      letter-spacing: 0.01em;
-    }
-
-    .brand-desc {
-      font-size: clamp(13.5px, 1.05vw, 15px);
-      line-height: 1.7;
-      color: rgba(240, 253, 250, 0.86);
-      margin-bottom: 28px;
-    }
-
-    .feature-tags {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 10px;
-
-      .tag-item {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        font-size: 13px;
-        color: #f0fdfa;
-        padding: 10px 12px;
-        border-radius: 11px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        backdrop-filter: blur(8px);
-
-        .el-icon {
-          color: #5EEAD4;
-          font-weight: bold;
-          flex-shrink: 0;
-        }
-      }
-    }
+  h1 {
+    font-size: clamp(26px, 2.6vw, 38px);
+    font-weight: 800;
+    line-height: 1.25;
+    margin: 0 0 16px;
+    color: #F8FAFC;
+    letter-spacing: -0.01em;
   }
 
-  .brand-footer {
-    font-size: 12px;
-    color: rgba(204, 251, 241, 0.72);
-    position: relative;
-    z-index: 1;
+  .brand-desc {
+    font-size: clamp(13.5px, 1.05vw, 15px);
+    line-height: 1.75;
+    color: rgba(240, 253, 250, 0.82);
+    margin: 0 0 28px;
   }
 }
 
-// 右侧登录表单区
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  .feature-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(8px);
+
+    .feature-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(94, 234, 212, 0.18);
+      color: #5EEAD4;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .feature-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+
+      strong {
+        font-size: 13px;
+        font-weight: 700;
+        color: #FFFFFF;
+      }
+
+      span {
+        font-size: 11.5px;
+        line-height: 1.4;
+        color: rgba(204, 251, 241, 0.78);
+      }
+    }
+  }
+}
+
+.brand-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(204, 251, 241, 0.65);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 16px;
+}
+
 .form-panel {
   flex: 0.95;
   min-width: 0;
-  background: #F4F6F3;
-  background-image: radial-gradient(circle at 80% 15%, rgba(13, 148, 136, 0.07) 0%, transparent 55%);
+  background:
+    radial-gradient(50% 45% at 85% 15%, rgba(13, 148, 136, 0.08) 0%, transparent 60%),
+    #F4F6F3;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: clamp(20px, 4vw, 48px);
+}
 
-  .form-card {
-    width: 100%;
-    max-width: 440px;
-    background: rgba(255, 255, 255, 0.96);
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 20px;
-    padding: clamp(22px, 3vw, 34px);
-    box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08);
+.form-card {
+  width: 100%;
+  max-width: 456px;
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 20px;
+  padding: clamp(24px, 3.2vw, 36px);
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.07);
+}
 
-    .login-header {
-      margin-bottom: 20px;
+.login-header {
+  margin-bottom: 22px;
 
-      h2 {
-        font-size: clamp(20px, 1.8vw, 24px);
-        font-weight: 800;
-        color: #0f172a;
-        margin: 0 0 6px;
-      }
+  .workspace-tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0D7A6F;
+    background: #E6F4F1;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
 
-      .sub-title {
-        font-size: 13.5px;
-        color: #64748b;
-        margin: 0;
-      }
+  h2 {
+    font-size: clamp(21px, 1.8vw, 24px);
+    font-weight: 800;
+    color: #0F172A;
+    margin: 0 0 6px;
+  }
+
+  .sub-title {
+    font-size: 13.5px;
+    color: #64748B;
+    margin: 0;
+  }
+}
+
+.role-segmented {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+
+  .role-tab {
+    height: 36px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+
+    &:hover {
+      color: #0F172A;
     }
 
-    .quick-roles {
+    &.active {
+      background: #FFFFFF;
+      color: #0D7A6F;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+  }
+}
+
+.login-form {
+  :deep(.el-form-item__label) {
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+
+  :deep(.el-input__wrapper) {
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px #CBD5E1 inset;
+    padding: 2px 12px;
+
+    &.is-focus {
+      box-shadow: 0 0 0 1.5px #0D9488 inset;
+    }
+  }
+}
+
+.form-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+
+  .help-tip {
+    font-size: 12.5px;
+    color: #0D7A6F;
+    cursor: pointer;
+    font-weight: 500;
+  }
+}
+
+.submit-btn {
+  width: 100%;
+  height: 44px;
+  font-size: 15px;
+  font-weight: 700;
+  border-radius: 11px;
+  border: none;
+  background: linear-gradient(135deg, #0D7A6F 0%, #0F766E 100%);
+  box-shadow: 0 6px 16px rgba(13, 122, 111, 0.24);
+
+  &:hover {
+    background: linear-gradient(135deg, #0F897D 0%, #0D7A6F 100%);
+  }
+}
+
+.quick-roles {
+  margin-top: 18px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #F8FAFC;
+  border: 1px dashed #CBD5E1;
+
+  .quick-head {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #64748B;
+    margin-bottom: 8px;
+  }
+
+  .quick-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+
+    .quick-pill {
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 18px;
-      padding: 10px 12px;
-      background-color: #f8fafc;
-      border-radius: 10px;
-      border: 1px solid #e2e8f0;
+      justify-content: center;
+      gap: 2px;
+      padding: 7px 6px;
+      border-radius: 9px;
+      border: 1px solid #E2E8F0;
+      background: #FFFFFF;
+      cursor: pointer;
+      transition: all 0.15s ease;
 
-      .label {
+      strong {
         font-size: 12px;
-        color: #64748b;
-        font-weight: 600;
+        font-weight: 700;
+        color: #1E293B;
       }
-    }
 
-    .login-form {
-      .role-radio-group {
-        width: 100%;
-        display: flex;
+      span {
+        font-size: 10.5px;
+        color: #64748B;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
 
-        :deep(.el-radio-button) {
-          flex: 1;
-          .el-radio-button__inner {
-            width: 100%;
-          }
+      &:hover {
+        border-color: #0D9488;
+        background: #F0FDFA;
+
+        strong {
+          color: #0D7A6F;
         }
-      }
-
-      .form-options {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 20px;
-      }
-
-      .submit-btn {
-        width: 100%;
-        height: 44px;
-        font-size: 15px;
-        font-weight: 600;
-        border-radius: 10px;
-      }
-
-      .screen-link-box {
-        margin-top: 18px;
-        text-align: center;
       }
     }
   }
 }
 
-/* 响应式：平板 / 高缩放比 / 手机端流畅上下流式排版，绝不裁切 */
+.screen-link-box {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #F1F5F9;
+  display: flex;
+  justify-content: center;
+
+  .screen-entry-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 4px 10px;
+    border-radius: 8px;
+
+    &:hover {
+      color: #0D7A6F;
+      background: #F0FDFA;
+    }
+  }
+}
+
 @media (max-width: 960px) {
   .login-wrapper {
     flex-direction: column;
@@ -414,15 +591,10 @@ const goToScreen = () => {
     flex: none;
     padding: 24px 20px;
     gap: 18px;
+  }
 
-    .brand-illustration {
-      .clinic-badge {
-        display: none;
-      }
-      .brand-desc {
-        margin-bottom: 16px;
-      }
-    }
+  .feature-grid {
+    grid-template-columns: 1fr;
   }
 
   .form-panel {

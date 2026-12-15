@@ -8,7 +8,7 @@
     <view class="pet-hero">
       <view class="hero-main">
         <view class="avatar-box">
-          <text class="avatar-emoji">{{ pet.species === 'cat' ? '🐱' : '🐶' }}</text>
+          <text class="avatar-emoji">{{ getSpeciesEmoji(pet.species) }}</text>
         </view>
         <view class="hero-info">
           <view class="name-row">
@@ -18,7 +18,7 @@
             </text>
             <text class="neutered-tag">{{ pet.isNeutered ? '已绝育' : '未绝育' }}</text>
           </view>
-          <text class="breed-text">{{ pet.breed }} · {{ pet.age || '1岁2个月' }}</text>
+          <text class="breed-text">{{ pet.breed }} · {{ pet.age || '已建档' }}</text>
           <view class="hero-badges">
             <text class="badge-chip">最新体重: {{ pet.weight }} kg</text>
           </view>
@@ -26,7 +26,7 @@
       </view>
 
       <!-- 过敏与特别注意 -->
-      <view class="allergy-strip" v-if="pet.allergyHistory">
+      <view class="allergy-strip" v-if="hasAllergy(pet.allergyHistory)">
         <text class="alert-icon">⚠️</text>
         <text class="alert-text">过敏史 / 注意：{{ pet.allergyHistory }}</text>
       </view>
@@ -149,6 +149,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import { useUserStore } from '../../store/user'
 import RecordTimeline from '../../components/RecordTimeline.vue'
 import * as petApi from '../../api/pet'
+import { getSpeciesEmoji, normalizeSpecies, normalizeGender, hasAllergy } from '../../utils/pet'
 
 const userStore = useUserStore()
 const petId = ref(null)
@@ -191,8 +192,8 @@ onMounted(async () => {
     if (detail) {
       pet.value = {
         ...detail,
-        species: detail.species === '猫' || detail.species === 'cat' ? 'cat' : 'dog',
-        gender: detail.gender === 2 || detail.gender === '母' ? '母' : '公'
+        species: normalizeSpecies(detail.species),
+        gender: normalizeGender(detail.gender)
       }
     }
     const items = Array.isArray(timeline) ? timeline : (timeline?.records || [])
@@ -239,7 +240,7 @@ function drawWeightChart() {
   const ctx = uni.createCanvasContext('weightCanvas')
   const width = 340
   const height = 180
-  const paddingLeft = 35
+  const paddingLeft = 42
   const paddingRight = 20
   const paddingTop = 25
   const paddingBottom = 30
@@ -265,7 +266,7 @@ function drawWeightChart() {
     const val = (maxW - ((maxW - minW) / 3) * i).toFixed(1)
     ctx.setFontSize(10)
     ctx.setFillStyle('#8C8C8C')
-    ctx.fillText(`${val}k`, 6, y + 3)
+    ctx.fillText(`${val}kg`, 4, y + 3)
   }
 
   const count = weightLogs.value.length

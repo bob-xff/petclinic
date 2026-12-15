@@ -54,7 +54,7 @@ gitGraph
   * **PC 管理与医护工作台（`petclinic-admin`）**：重构悬浮岛屿式深海青瓷侧栏 + 毛玻璃粘性顶栏 + `clamp()` 流体令牌体系（[responsive.scss](petclinic-admin/src/styles/responsive.scss)），移除锁死视口的 `100vh + overflow: hidden`，实现 `>=1240px` 宽屏、`960px~1239px` 高倍缩放/小屏本自动收折、`<960px` 抽屉式导航无缝适配；`AdminDashboard` 接入 `ResizeObserver` 自适应重绘图表。
   * **超长单文件组件拆分与按需打包**：将 `CheckIn.vue` 拆分为 `CheckInVerifyBar` / `CheckInRoomColumn`，将 `Consultation.vue` 拆分为 `ConsultationVitalsBar` / `ConsultationQueueSidebar` / `ConsultationSoapForm` / `ConsultationOrderPanel`；采用 `echarts/core` 按需树摇引入并配合 Vite `manualChunks` 拆分构建产物。
   * **公共候诊大屏（`ScreenView.vue`）**：升级 `clamp()` 流体大字号与多屏栅格重排，为底部温馨关怀跑马灯增加 `.marquee-viewport` 防重叠裁切，支持宽屏与平板展示。
-  * **移动端 H5 宠主端（`petclinic-h5`）**：在 `pages.json` 配置 `rpxCalcMaxDeviceWidth: 500`，并在 `App.vue` 构筑桌面/平板自适应居中移动视口容器；重排首页登机牌/健康护照/金刚区宫格与预约流底部悬浮确认条（对齐 `--window-bottom` 防 TabBar 遮挡），兼容 `320px` 超窄手机至桌面浏览器预览。
+  * **移动端 H5 宠主端（`petclinic-h5`）**：在 `pages.json` 配置 `rpxCalcMaxDeviceWidth: 500`，并在 `App.vue` 构筑桌面/平板自适应居中移动视口容器；重排首页登机牌/健康护照/3×2 宫格与预约流底部悬浮确认条（对齐 `--window-bottom` 防 TabBar 遮挡），新增「检验检查与化验报告」独立页面（`pages/exam/list` 对接 `/api/v1/exams/my`）及宠主登录/注册双模式改版。
 * **2. 认证与授权体系纵深加固**：
   * **清除后门与生产环境守卫**：彻底移除旧测试后门逻辑，统一使用 BCrypt 密文核验；强制自注册固定为 `OWNER`；控制器全量挂载 `@PreAuthorize` 与 `SecurityUtils` 权限校验，所有实体详情接口路径正则限定 `{id:\d+}`；新增 `application-prod.yml` 与 `ProdProfileSecurityGuard`，禁止非 `local/test` 环境启用 H2 控制台或空 CORS 配置。
   * **去除前端演示假数据兜底**：清理 PC 端与 H5 端各页面 `catch` 静默假数据与离线 `mockUser` 兜底，清理登录页预填明文密码；演示账号快捷填充按钮严格限制为 `import.meta.env.DEV && VITE_DEMO_SHORTCUTS === 'true'`，生产构建（`.env.production`）自动禁用；侧边栏改用真实注销重登替代前端角色切换。
@@ -62,7 +62,7 @@ gitGraph
   * **检验影像静态资源映射与权限控制**：新增 `WebMvcConfig` 映射 `/uploads/**` 绝对路径并配合 `SecurityConfig` 只读放行与 Vite `/uploads` 代理，保证检验报告影像在开发与容器环境下可正常上传与回显。
   * **SQL 层数据权限下沉（[ClinicDataPermissionHandler.java](petclinic-server/src/main/java/com/petclinic/security/datascope/ClinicDataPermissionHandler.java)）**：基于 Spring AOP `@DataScope` 与 MyBatis-Plus `DataPermissionInterceptor` 在 SQL 执行层自动注入 `OWNER` 全域行级数据隔离条件及 `DOCTOR` 接诊隔离条件（从 JWT 声明直取 `ownerId`/`doctorId` 避免二次查库递归），并为公共候诊大屏与公开评价标注 `@DataScope(ignore = true)` 豁免。
 * **3. 工程质量治理、CI 流水线与容器化交付**：
-  * 修复预约并发/幂等、退费前检验/发药 live 校验、疫苗新增非空默认回填与 N+1 批量查询性能问题，清理 `petclinic-h5` 冗余目录及「我的」页面硬编码统计占位。
+  * 修复预约并发/幂等、退费前检验/发药 live 校验、`GET /vaccines/pet/{id}` 排序字段异常、疫苗新增非空默认回填、PC/H5 登录页视觉与 401 并发防抖、H5 物种/性别/账单/病历解析及 N+1 批量查询问题。
   * 构建后端集成测试套件（`ClinicSecurityAndWorkflowTest` + `BusinessRulesIntegrationTest` + `DbInitTest`，使用 `application-test.yml` 内存 H2 隔离，覆盖 10 大业务规则、影像上传与安全隔离）以及 Chrome CDP 多端 E2E 测试脚本（`scripts/test_real_e2e.js`）。
   * 引入 Maven Wrapper（`mvnw` / `mvnw.cmd`）、前后端 + MySQL 8.0 `docker-compose.yml` 容器化部署配置，以及 GitHub Actions CI 工作流模板（[ci.workflow.yml.example](docs/ci.workflow.yml.example)）。
 * **4. 小萌宠门诊业务特色与专业组件**：

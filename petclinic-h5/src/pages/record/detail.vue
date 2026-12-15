@@ -10,10 +10,10 @@
       <view class="clinic-flag">小萌宠门诊 · 电子病历</view>
       <view class="visit-main-info">
         <view class="pet-block">
-          <text class="pet-icon">{{ record.petSpecies === 'cat' ? '🐱' : '🐶' }}</text>
+          <text class="pet-icon">{{ getSpeciesEmoji(record.petSpecies) }}</text>
           <view class="pet-text">
             <text class="p-name">{{ record.petName }}</text>
-            <text class="p-breed">{{ record.petBreed }} · {{ record.petAge }}</text>
+            <text class="p-breed">{{ record.petBreed || '已建档爱宠' }}</text>
           </view>
         </view>
         <view class="status-locked">
@@ -48,7 +48,7 @@
       <view class="vitals-row">
         <view class="vital-item highlight">
           <text class="vital-val">{{ record.weight }} <text class="unit">kg</text></text>
-          <text class="vital-lab">就诊实时体重 (必填)</text>
+          <text class="vital-lab">就诊测量体重</text>
         </view>
         <view class="vital-item">
           <text class="vital-val">{{ record.temperature }} <text class="unit">℃</text></text>
@@ -66,7 +66,7 @@
       <view class="card-title">主诉与体格检查</view>
 
       <view class="section-block">
-        <text class="sub-label">【主诉及现病史】(必填)</text>
+        <text class="sub-label">【主诉及现病史】</text>
         <text class="content-p">{{ record.chiefComplaint }}</text>
       </view>
 
@@ -76,7 +76,7 @@
       </view>
 
       <view class="section-block diagnosis-block">
-        <text class="sub-label">【诊断结论】(必填)</text>
+        <text class="sub-label">【诊断结论】</text>
         <view class="diag-tag-wrap">
           <text class="diag-tag">{{ record.diagnosis }}</text>
         </view>
@@ -87,12 +87,15 @@
     <view class="card">
       <view class="card-title-row">
         <text class="card-title">门诊处方明细</text>
-        <text class="presc-status" :class="record.prescStatus === 'PAID' ? 'paid' : 'unpaid'">
-          {{ record.prescStatus === 'PAID' ? '已缴费发药' : '待缴费解锁' }}
+        <text class="presc-status" :class="record.prescStatus === 'PAID' || record.prescStatus === 'DISPENSED' ? 'paid' : 'unpaid'">
+          {{ record.prescStatus === 'DISPENSED' ? '已缴费发药' : (record.prescStatus === 'PAID' ? '已缴费待领药' : (record.prescriptionItems.length ? '待缴费解锁' : '无处方用药')) }}
         </text>
       </view>
 
-      <view class="presc-table">
+      <view v-if="record.prescriptionItems.length === 0" style="padding: 20rpx 0; text-align: center; color: #94A3B8; font-size: 24rpx;">
+        <text>本次就诊暂未开具药品处方</text>
+      </view>
+      <view v-else class="presc-table">
         <view class="table-head">
           <text class="th name">药品名称及规格</text>
           <text class="th usage">用法频次</text>
@@ -122,31 +125,50 @@
     </view>
 
     <!-- 4. 辅助化验检查申请与报告 -->
-    <view class="card" v-if="record.examOrders && record.examOrders.length > 0">
-      <view class="card-title">检查化验报告</view>
+    <view class="card">
+      <view class="card-title-row">
+        <text class="card-title">检查化验报告</text>
+        <text style="font-size: 24rpx; color: #0D7A6F; font-weight: 600;" @tap="goExamCenter">检验中心全部报告 ›</text>
+      </view>
+
+      <view v-if="!record.examOrders || record.examOrders.length === 0" style="padding: 18rpx 0; text-align: center; color: #94A3B8; font-size: 24rpx;">
+        <text>本次就诊暂未开具实验室化验或影像检查单</text>
+      </view>
 
       <view
+        v-else
         v-for="exam in record.examOrders"
         :key="exam.id"
         class="exam-item-card"
       >
         <view class="exam-header">
           <text class="exam-name">{{ exam.itemName }}</text>
-          <text class="exam-status" :class="exam.status === 'DONE' ? 'done' : 'executing'">
-            {{ exam.status === 'DONE' ? '已出报告' : '检验执行中' }}
+          <text class="exam-status" :class="exam.normStatus === 'reported' ? 'done' : 'executing'">
+            {{ exam.normStatus === 'reported' ? '已出报告' : (exam.normStatus === 'executed' ? '检验中' : (exam.normStatus === 'pending_payment' ? '待缴费' : '待采样')) }}
           </text>
         </view>
 
-        <view class="exam-summary">
+        <view class="exam-summary" v-if="exam.conclusion">
           <text class="sum-text">检验判定结论：{{ exam.conclusion }}</text>
         </view>
 
-        <view class="exam-results-grid">
-          <view v-for="(v, k) in exam.metrics" :key="k" class="metric-row">
-            <text class="m-key">{{ k }}</text>
-            <text class="m-val" :class="{ abnormal: v.isAbnormal }">{{ v.value }} {{ v.unit }}</text>
-            <text class="m-ref">参考区间: {{ v.refRange }}</text>
+        <view class="exam-results-grid" v-if="exam.indicators.length > 0">
+          <view v-for="(v, idx) in exam.indicators" :key="idx" class="metric-row">
+            <text class="m-key">{{ v.name || `指标#${idx + 1}` }}</text>
+            <text class="m-val" :class="{ abnormal: v.isAbnormal }">{{ v.value }} {{ v.unit || '' }}</text>
+            <text class="m-ref">参考区间: {{ v.refRange || '--' }}</text>
           </view>
+        </view>
+
+        <view v-if="exam.imageList.length > 0" style="display:flex; gap:12rpx; flex-wrap:wrap; margin-top:10rpx;">
+          <image
+            v-for="(img, iIdx) in exam.imageList"
+            :key="iIdx"
+            :src="img"
+            mode="aspectFill"
+            style="width:120rpx; height:120rpx; border-radius:8rpx; border:1rpx solid #E2E8F0;"
+            @tap="previewExamImg(exam.imageList, iIdx)"
+          />
         </view>
       </view>
     </view>
@@ -191,38 +213,100 @@ import { ref, onMounted } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { useUserStore } from '../../store/user'
 import * as recordApi from '../../api/record'
+import { getSpeciesEmoji, normalizeSpecies } from '../../utils/pet'
 
 const userStore = useUserStore()
 const recordId = ref(null)
 const record = ref(null)
 const loadError = ref('')
 
+const parseVitalFromText = (text, regex) => {
+  const m = String(text || '').match(regex)
+  return m ? m[1] : '--'
+}
+
+const parseObjectIndicator = (key, rawVal) => {
+  const text = String(rawVal ?? '').trim()
+  const refMatch = text.match(/^(.*?)\s*[（(]\s*参考[:：]?\s*([^)）]+)[)）]$/)
+  const valPart = refMatch ? refMatch[1].trim() : text
+  const refPart = refMatch ? refMatch[2].trim() : ''
+  let abnormal = false
+  const numMatch = valPart.match(/^(-?\d+(?:\.\d+)?)/)
+  const rangeMatch = refPart.match(/^(-?\d+(?:\.\d+)?)\s*[-~至]\s*(-?\d+(?:\.\d+)?)$/)
+  if (numMatch && rangeMatch) {
+    const num = parseFloat(numMatch[1])
+    abnormal = num < parseFloat(rangeMatch[1]) || num > parseFloat(rangeMatch[2])
+  }
+  return { name: key, value: valPart, unit: '', refRange: refPart || '--', isAbnormal: abnormal }
+}
+
+const parseExamOrders = (orders) => {
+  if (!Array.isArray(orders)) return []
+  return orders.map(ex => {
+    const st = String(ex.status || '').toLowerCase()
+    const normStatus = (st === 'reported' || st === 'completed' || st === 'finished' || st === 'done' || st === '2')
+      ? 'reported'
+      : (st === 'executed' || st === '1' ? 'executed' : (st === 'pending_payment' ? 'pending_payment' : 'paid'))
+    let indicators = []
+    const trimmed = typeof ex.resultDetail === 'string' ? ex.resultDetail.trim() : ''
+    if (trimmed.startsWith('[')) {
+      try {
+        const arr = JSON.parse(trimmed)
+        if (Array.isArray(arr)) indicators = arr
+      } catch {
+        indicators = []
+      }
+    } else if (trimmed.startsWith('{')) {
+      try {
+        const obj = JSON.parse(trimmed)
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          indicators = Object.entries(obj).map(([k, v]) => parseObjectIndicator(k, v))
+        }
+      } catch {
+        indicators = []
+      }
+    }
+    const rawImg = ex.reportImageUrls || ex.reportImage || ''
+    const imageList = typeof rawImg === 'string' ? rawImg.split(',').map(s => s.trim()).filter(Boolean) : []
+    return {
+      ...ex,
+      itemName: ex.itemName || ex.examName || '化验检查',
+      normStatus,
+      conclusion: ex.resultSummary || ex.conclusion || '',
+      indicators,
+      imageList
+    }
+  })
+}
+
 const normalizeRecord = (raw) => {
   if (!raw) return null
+  const physText = raw.physicalExam || ''
+  const temp = raw.temperature ?? parseVitalFromText(physText, /(?:T|体温)[:：\s]*(\d+(?:\.\d+)?)/i)
+  const hr = raw.heartRate ?? parseVitalFromText(physText, /(?:HR|心率)[:：\s]*(\d+)/i)
   return {
     id: raw.id,
     recordNo: raw.recordNo || `MR${raw.id}`,
     visitDate: raw.createTime || raw.visitDate || '--',
-    petSpecies: raw.petSpecies === '猫' || raw.petSpecies === 'cat' ? 'cat' : 'dog',
+    petSpecies: normalizeSpecies(raw.petSpecies),
     petName: raw.petName || '就诊宠物',
     petBreed: raw.petBreed || '',
-    petAge: raw.petAge || '',
     doctorName: raw.doctorName || '接诊兽医',
     doctorTitle: raw.doctorTitle || '执业兽医师',
     deptName: raw.deptName || '小萌宠门诊',
     weight: raw.weightKg ?? raw.weight ?? '--',
-    temperature: raw.temperature ?? '--',
-    heartRate: raw.heartRate ?? '--',
+    temperature: temp,
+    heartRate: hr,
     chiefComplaint: raw.chiefComplaint || '--',
     physicalExam: raw.physicalExam || '--',
     diagnosis: raw.diagnosis || '--',
-    prescStatus: raw.prescStatus || 'PAID',
+    prescStatus: String(raw.prescStatus || 'PAID').toUpperCase(),
     prescriptionItems: Array.isArray(raw.prescriptionItems) ? raw.prescriptionItems : [],
-    doctorAdvice: raw.doctorAdvice || raw.treatmentPlan || '遵医嘱按时用药与复诊',
-    examOrders: Array.isArray(raw.examOrders) ? raw.examOrders : [],
+    doctorAdvice: raw.doctorAdvice || raw.medicalAdvice || raw.treatmentPlan || '遵医嘱按时用药与复诊',
+    examOrders: parseExamOrders(raw.examOrders),
     revisitDate: raw.revisitDate || '',
     revisitReason: raw.revisitReason || '',
-    addendumLogs: Array.isArray(raw.addendumLogs) ? raw.addendumLogs : []
+    addendumLogs: Array.isArray(raw.addendumLogs) ? raw.addendumLogs : (Array.isArray(raw.logs) ? raw.logs : [])
   }
 }
 
@@ -261,6 +345,19 @@ onMounted(async () => {
 function quickBookRevisit() {
   uni.switchTab({
     url: '/pages/appointment/appointment'
+  })
+}
+
+function goExamCenter() {
+  uni.navigateTo({
+    url: '/pages/exam/list'
+  })
+}
+
+function previewExamImg(urls, idx) {
+  uni.previewImage({
+    urls,
+    current: urls[idx]
   })
 }
 </script>

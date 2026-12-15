@@ -77,6 +77,13 @@
         <text class="menu-arrow">›</text>
       </view>
 
+      <view class="menu-item" @tap="navTo('/pages/exam/list')">
+        <view class="menu-icon-box blue">🧪</view>
+        <text class="menu-name">检验检查与化验报告</text>
+        <text class="menu-sub">指标与影像</text>
+        <text class="menu-arrow">›</text>
+      </view>
+
       <view class="menu-item" @tap="openLatestRecord">
         <view class="menu-icon-box yellow">📋</view>
         <text class="menu-name">门诊病历与处方明细</text>
@@ -230,7 +237,7 @@ async function loadSummaryData() {
   const bills = Array.isArray(billRes) ? billRes : (billRes?.records || [])
   stats.unpaidBillCount = bills.filter(b => {
     const s = String(b.payStatus ?? b.status ?? '').toLowerCase()
-    return s === 'unpaid' || s === '0'
+    return s === 'unpaid' || s === 'pending_payment' || s === 'pending_pay' || s === '0'
   }).length
 
   const recs = Array.isArray(recRes) ? recRes : (recRes?.records || [])
